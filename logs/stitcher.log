@@ -1,0 +1,438 @@
+[2026-02-11 03:41:58] INFO     | stitcher.main      | ============================================================
+[2026-02-11 03:41:58] INFO     | stitcher.main      | MICROSCOPY IMAGE STITCHING PIPELINE
+[2026-02-11 03:41:58] INFO     | stitcher.main      | TBC Sputum Sample — Mosaic Generator
+[2026-02-11 03:41:58] INFO     | stitcher.main      | ============================================================
+[2026-02-11 03:41:58] INFO     | stitcher.main      | Step 1: Discovering images in 25022602A-417
+[2026-02-11 03:41:58] INFO     | stitcher.main      | Found 250 image files
+[2026-02-11 03:41:58] INFO     | stitcher.main      | Step 2: Loading images (resize=0.25)...
+[2026-02-11 03:42:01] INFO     | stitcher.preprocess | Loaded 50 / 250 images (20.0%)
+[2026-02-11 03:42:05] INFO     | stitcher.preprocess | Loaded 100 / 250 images (40.0%)
+[2026-02-11 03:42:09] INFO     | stitcher.preprocess | Loaded 150 / 250 images (60.0%)
+[2026-02-11 03:42:13] INFO     | stitcher.preprocess | Loaded 200 / 250 images (80.0%)
+[2026-02-11 03:42:16] INFO     | stitcher.preprocess | Loaded 250 / 250 images (100.0%)
+[2026-02-11 03:42:16] INFO     | stitcher.preprocess | Total images loaded: 250 (resize=0.25)
+[2026-02-11 03:42:16] INFO     | stitcher.main      | Loaded 250 images, tile size: 768×576
+[2026-02-11 03:42:16] INFO     | stitcher.main      | Step 3: Preprocessing pipeline...
+[2026-02-11 03:42:16] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE START ===
+[2026-02-11 03:42:16] INFO     | stitcher.preprocess | Applying white balance (gray-world)...
+[2026-02-11 03:42:19] INFO     | stitcher.preprocess | White balance complete
+[2026-02-11 03:42:19] INFO     | stitcher.preprocess | Estimating flat-field from 250 images...
+[2026-02-11 03:42:19] INFO     | stitcher.preprocess | Flat-field estimated (sigma=257, shape=(576, 768, 3))
+[2026-02-11 03:42:19] INFO     | stitcher.preprocess | Applying flat-field correction to 250 tiles...
+[2026-02-11 03:42:19] ERROR    | stitcher.main      | Unexpected error: operands could not be broadcast together with shapes (768,576,3) (576,768,3) 
+Traceback (most recent call last):
+  File "C:\Users\farellfahrozi\Desktop\project_stitch\main.py", line 142, in main
+    images = preprocess_pipeline(
+             ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\farellfahrozi\Desktop\project_stitch\src\preprocessing.py", line 290, in preprocess_pipeline
+    result = apply_flat_field_correction(result, flat_field)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\farellfahrozi\Desktop\project_stitch\src\preprocessing.py", line 161, in apply_flat_field_correction
+    result = (img_f / flat_field) * mean_intensity
+              ~~~~~~^~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (768,576,3) (576,768,3) 
+[2026-02-11 03:43:18] INFO     | stitcher.main      | ============================================================
+[2026-02-11 03:43:18] INFO     | stitcher.main      | MICROSCOPY IMAGE STITCHING PIPELINE
+[2026-02-11 03:43:18] INFO     | stitcher.main      | TBC Sputum Sample — Mosaic Generator
+[2026-02-11 03:43:18] INFO     | stitcher.main      | ============================================================
+[2026-02-11 03:43:18] INFO     | stitcher.main      | Step 1: Discovering images in 25022602A-417
+[2026-02-11 03:43:18] INFO     | stitcher.main      | Found 250 image files
+[2026-02-11 03:43:18] INFO     | stitcher.main      | Step 2: Loading images (resize=0.25)...
+[2026-02-11 03:43:24] INFO     | stitcher.preprocess | Loaded 50 / 250 images (20.0%)
+[2026-02-11 03:43:29] INFO     | stitcher.preprocess | Loaded 100 / 250 images (40.0%)
+[2026-02-11 03:43:34] INFO     | stitcher.preprocess | Loaded 150 / 250 images (60.0%)
+[2026-02-11 03:43:40] INFO     | stitcher.preprocess | Loaded 200 / 250 images (80.0%)
+[2026-02-11 03:43:45] INFO     | stitcher.preprocess | Loaded 250 / 250 images (100.0%)
+[2026-02-11 03:43:45] INFO     | stitcher.preprocess | Total images loaded: 250 (resize=0.25)
+[2026-02-11 03:43:45] INFO     | stitcher.main      | Loaded 250 images, tile size: 768×576
+[2026-02-11 03:43:45] INFO     | stitcher.main      | Step 3: Preprocessing pipeline...
+[2026-02-11 03:43:45] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE START ===
+[2026-02-11 03:43:45] INFO     | stitcher.preprocess | Applying white balance (gray-world)...
+[2026-02-11 03:43:48] INFO     | stitcher.preprocess | White balance complete
+[2026-02-11 03:43:48] INFO     | stitcher.preprocess | Estimating flat-field from 250 images...
+[2026-02-11 03:43:50] INFO     | stitcher.preprocess | Flat-field estimated (sigma=257, shape=(576, 768, 3))
+[2026-02-11 03:43:50] INFO     | stitcher.preprocess | Applying flat-field correction to 250 tiles...
+[2026-02-11 03:43:54] INFO     | stitcher.preprocess | Flat-field correction complete
+[2026-02-11 03:43:54] INFO     | stitcher.preprocess | Applying CLAHE (clip=2.0, grid=8)...
+[2026-02-11 03:43:55] INFO     | stitcher.preprocess | CLAHE complete
+[2026-02-11 03:43:55] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE COMPLETE (250 images) ===
+[2026-02-11 03:43:55] INFO     | stitcher.main      | Step 4: Computing tile sharpness...
+[2026-02-11 03:43:57] INFO     | stitcher.quality   | Tile sharpness: min=154.5, max=8922.4, mean=3219.2
+[2026-02-11 03:43:57] INFO     | stitcher.main      | Step 5: Stitching mosaic...
+[2026-02-11 03:43:57] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 03:43:57] INFO     | stitcher.stitcher  | MOSAIC STITCHING — 250 tiles
+[2026-02-11 03:43:57] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 03:43:57] INFO     | stitcher.stitcher  | Auto-detected grid: 14×18 (250 tiles, 252 cells)
+[2026-02-11 03:43:57] INFO     | stitcher.stitcher  | Grid arranged: 14 rows × 18 cols (raster pattern)
+[2026-02-11 03:43:57] ERROR    | stitcher.main      | Unexpected error: 'nFeatures' is an invalid keyword argument for ORB_create()
+Traceback (most recent call last):
+  File "C:\Users\farellfahrozi\Desktop\project_stitch\main.py", line 158, in main
+    mosaic, reproj_errors = stitch_mosaic(
+                            ^^^^^^^^^^^^^^
+  File "C:\Users\farellfahrozi\Desktop\project_stitch\src\stitcher.py", line 341, in stitch_mosaic
+    detector = create_detector(feature_method, max_features)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\farellfahrozi\Desktop\project_stitch\src\feature_engine.py", line 77, in create_detector
+    return cv2.ORB_create(nFeatures=max_features)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: 'nFeatures' is an invalid keyword argument for ORB_create()
+[2026-02-11 03:51:31] INFO     | stitcher.main      | ============================================================
+[2026-02-11 03:51:31] INFO     | stitcher.main      | MICROSCOPY IMAGE STITCHING PIPELINE
+[2026-02-11 03:51:31] INFO     | stitcher.main      | TBC Sputum Sample — Mosaic Generator
+[2026-02-11 03:51:31] INFO     | stitcher.main      | ============================================================
+[2026-02-11 03:51:31] INFO     | stitcher.main      | Step 1: Discovering images in 25022602A-417
+[2026-02-11 03:51:31] INFO     | stitcher.main      | Found 250 image files
+[2026-02-11 03:51:31] INFO     | stitcher.main      | Step 2: Loading images (resize=0.25)...
+[2026-02-11 03:51:36] INFO     | stitcher.preprocess | Loaded 50 / 250 images (20.0%)
+[2026-02-11 03:51:40] INFO     | stitcher.preprocess | Loaded 100 / 250 images (40.0%)
+[2026-02-11 03:51:46] INFO     | stitcher.preprocess | Loaded 150 / 250 images (60.0%)
+[2026-02-11 03:51:51] INFO     | stitcher.preprocess | Loaded 200 / 250 images (80.0%)
+[2026-02-11 03:51:55] INFO     | stitcher.preprocess | Loaded 250 / 250 images (100.0%)
+[2026-02-11 03:51:55] INFO     | stitcher.preprocess | Total images loaded: 250 (resize=0.25)
+[2026-02-11 03:51:55] INFO     | stitcher.main      | Loaded 250 images, tile size: 768×576
+[2026-02-11 03:51:55] INFO     | stitcher.main      | Step 3: Preprocessing pipeline...
+[2026-02-11 03:51:55] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE START ===
+[2026-02-11 03:51:55] INFO     | stitcher.preprocess | Applying white balance (gray-world)...
+[2026-02-11 03:51:58] INFO     | stitcher.preprocess | White balance complete
+[2026-02-11 03:51:58] INFO     | stitcher.preprocess | Estimating flat-field from 250 images...
+[2026-02-11 03:51:59] INFO     | stitcher.preprocess | Flat-field estimated (sigma=257, shape=(576, 768, 3))
+[2026-02-11 03:51:59] INFO     | stitcher.preprocess | Applying flat-field correction to 250 tiles...
+[2026-02-11 03:52:02] INFO     | stitcher.preprocess | Flat-field correction complete
+[2026-02-11 03:52:02] INFO     | stitcher.preprocess | Applying CLAHE (clip=2.0, grid=8)...
+[2026-02-11 03:52:04] INFO     | stitcher.preprocess | CLAHE complete
+[2026-02-11 03:52:04] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE COMPLETE (250 images) ===
+[2026-02-11 03:52:04] INFO     | stitcher.main      | Step 4: Computing tile sharpness...
+[2026-02-11 03:52:05] INFO     | stitcher.quality   | Tile sharpness: min=154.5, max=8922.4, mean=3219.2
+[2026-02-11 03:52:05] INFO     | stitcher.main      | Step 5: Stitching mosaic...
+[2026-02-11 03:52:05] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 03:52:05] INFO     | stitcher.stitcher  | MOSAIC STITCHING — 250 tiles
+[2026-02-11 03:52:05] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 03:52:05] INFO     | stitcher.stitcher  | Auto-detected grid: 14×18 (250 tiles, 252 cells)
+[2026-02-11 03:52:05] INFO     | stitcher.stitcher  | Grid arranged: 14 rows × 18 cols (raster pattern)
+[2026-02-11 03:52:05] INFO     | stitcher.stitcher  | --- PHASE 1: Row Stitching (14 rows) ---
+[2026-02-11 03:52:05] INFO     | stitcher.stitcher  | Stitching row 0 (18 tiles)...
+[2026-02-11 03:52:11] INFO     | stitcher.stitcher  | Row 0 complete: 12789x614
+[2026-02-11 03:52:11] INFO     | stitcher.stitcher  | Stitching row 1 (18 tiles)...
+[2026-02-11 03:52:24] INFO     | stitcher.stitcher  | Row 1 complete: 29226x1273
+[2026-02-11 03:52:24] INFO     | stitcher.stitcher  | Stitching row 2 (18 tiles)...
+[2026-02-11 03:52:29] INFO     | stitcher.stitcher  | Row 2 complete: 11869x576
+[2026-02-11 03:52:29] INFO     | stitcher.stitcher  | Stitching row 3 (18 tiles)...
+[2026-02-11 03:52:33] INFO     | stitcher.stitcher  | Row 3 complete: 11869x576
+[2026-02-11 03:52:33] INFO     | stitcher.stitcher  | Stitching row 4 (18 tiles)...
+[2026-02-11 03:52:38] INFO     | stitcher.stitcher  | Row 4 complete: 15423x629
+[2026-02-11 03:52:38] INFO     | stitcher.stitcher  | Stitching row 5 (18 tiles)...
+[2026-02-11 03:52:44] INFO     | stitcher.stitcher  | Row 5 complete: 13457x723
+[2026-02-11 03:52:44] INFO     | stitcher.stitcher  | Stitching row 6 (18 tiles)...
+[2026-02-11 03:52:50] INFO     | stitcher.stitcher  | Row 6 complete: 16412x618
+[2026-02-11 03:52:50] INFO     | stitcher.stitcher  | Stitching row 7 (18 tiles)...
+[2026-02-11 03:52:55] INFO     | stitcher.stitcher  | Row 7 complete: 14802x640
+[2026-02-11 03:52:55] INFO     | stitcher.stitcher  | Stitching row 8 (18 tiles)...
+[2026-02-11 03:53:00] INFO     | stitcher.stitcher  | Row 8 complete: 15104x576
+[2026-02-11 03:53:00] INFO     | stitcher.stitcher  | Stitching row 9 (18 tiles)...
+[2026-02-11 03:53:07] INFO     | stitcher.stitcher  | Row 9 complete: 16991x850
+[2026-02-11 03:53:07] INFO     | stitcher.stitcher  | Stitching row 10 (18 tiles)...
+[2026-02-11 03:53:12] INFO     | stitcher.stitcher  | Row 10 complete: 12939x684
+[2026-02-11 03:53:12] INFO     | stitcher.stitcher  | Stitching row 11 (18 tiles)...
+[2026-02-11 03:53:18] INFO     | stitcher.stitcher  | Row 11 complete: 18659x576
+[2026-02-11 03:53:18] INFO     | stitcher.stitcher  | Stitching row 12 (18 tiles)...
+[2026-02-11 03:53:24] INFO     | stitcher.stitcher  | Row 12 complete: 15813x576
+[2026-02-11 03:53:24] INFO     | stitcher.stitcher  | Stitching row 13 (16 tiles)...
+[2026-02-11 03:53:28] INFO     | stitcher.stitcher  | Row 13 complete: 12656x598
+[2026-02-11 03:53:28] INFO     | stitcher.stitcher  | --- PHASE 2: Vertical Assembly (14 rows) ---
+[2026-02-11 03:53:28] INFO     | stitcher.stitcher  | Stacking row 0 → 1
+[2026-02-11 03:53:29] INFO     | stitcher.stitcher  | Fallback vertical placement for row 1
+[2026-02-11 03:53:29] INFO     | stitcher.stitcher  | Stacking row 1 → 2
+[2026-02-11 03:53:30] INFO     | stitcher.stitcher  | Fallback vertical placement for row 2
+[2026-02-11 03:53:30] INFO     | stitcher.stitcher  | Stacking row 2 → 3
+[2026-02-11 03:53:32] INFO     | stitcher.stitcher  | Fallback vertical placement for row 3
+[2026-02-11 03:53:32] INFO     | stitcher.stitcher  | Stacking row 3 → 4
+[2026-02-11 03:53:34] INFO     | stitcher.stitcher  | Fallback vertical placement for row 4
+[2026-02-11 03:53:34] INFO     | stitcher.stitcher  | Stacking row 4 → 5
+[2026-02-11 03:53:36] INFO     | stitcher.stitcher  | Fallback vertical placement for row 5
+[2026-02-11 03:53:36] INFO     | stitcher.stitcher  | Stacking row 5 → 6
+[2026-02-11 03:53:39] INFO     | stitcher.stitcher  | Fallback vertical placement for row 6
+[2026-02-11 03:53:39] INFO     | stitcher.stitcher  | Stacking row 6 → 7
+[2026-02-11 03:53:42] INFO     | stitcher.stitcher  | Fallback vertical placement for row 7
+[2026-02-11 03:53:42] INFO     | stitcher.stitcher  | Stacking row 7 → 8
+[2026-02-11 03:53:46] INFO     | stitcher.stitcher  | Fallback vertical placement for row 8
+[2026-02-11 03:53:46] INFO     | stitcher.stitcher  | Stacking row 8 → 9
+[2026-02-11 03:53:50] INFO     | stitcher.stitcher  | Fallback vertical placement for row 9
+[2026-02-11 03:53:50] INFO     | stitcher.stitcher  | Stacking row 9 → 10
+[2026-02-11 03:53:54] INFO     | stitcher.stitcher  | Fallback vertical placement for row 10
+[2026-02-11 03:53:54] INFO     | stitcher.stitcher  | Stacking row 10 → 11
+[2026-02-11 03:54:33] INFO     | stitcher.stitcher  | Feature-aligned row 11 (error=1.42px, inliers=13)
+[2026-02-11 03:54:33] INFO     | stitcher.stitcher  | Stacking row 11 → 12
+[2026-02-11 03:55:11] INFO     | stitcher.stitcher  | Feature-aligned row 12 (error=0.24px, inliers=13)
+[2026-02-11 03:55:11] INFO     | stitcher.stitcher  | Stacking row 12 → 13
+[2026-02-11 03:55:17] INFO     | stitcher.stitcher  | Fallback vertical placement for row 13
+[2026-02-11 03:55:17] INFO     | stitcher.stitcher  | MOSAIC COMPLETE: 29226×7243 pixels (211.7 MP)
+[2026-02-11 03:55:17] INFO     | stitcher.main      | Step 6: Saving mosaic...
+[2026-02-11 03:55:18] INFO     | stitcher.main      | Mosaic saved: output_mosaic\mosaic_result.jpg (56.9 MB)
+[2026-02-11 03:55:18] INFO     | stitcher.main      | Step 7: Generating quality report...
+[2026-02-11 03:55:22] INFO     | stitcher.quality   | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:     250 / 250             ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   3219.2              ║
+║  Mosaic sharpness:      997.2              ║
+║  Avg reproj error:     1.31 px            ║
+║  Mosaic size:        29226×7243           ║
+║  Megapixels:          211.7 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 03:55:22] INFO     | stitcher.main      | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:     250 / 250             ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   3219.2              ║
+║  Mosaic sharpness:      997.2              ║
+║  Avg reproj error:     1.31 px            ║
+║  Mosaic size:        29226×7243           ║
+║  Megapixels:          211.7 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 03:55:22] INFO     | stitcher.main      | ============================================================
+[2026-02-11 03:55:22] INFO     | stitcher.main      | PIPELINE COMPLETE in 230.9 seconds (3.8 min)
+[2026-02-11 03:55:22] INFO     | stitcher.main      | Output: output_mosaic\mosaic_result.jpg
+[2026-02-11 03:55:22] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:16:33] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:16:33] INFO     | stitcher.main      | MICROSCOPY IMAGE STITCHING PIPELINE
+[2026-02-11 04:16:33] INFO     | stitcher.main      | TBC Sputum Sample — Mosaic Generator
+[2026-02-11 04:16:33] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:16:33] INFO     | stitcher.main      | Step 1: Discovering images in C:\Users\farellfahrozi\Desktop\project_stitch\output_split\IMG_5743
+[2026-02-11 04:16:33] INFO     | stitcher.main      | Found 20 image files
+[2026-02-11 04:16:33] INFO     | stitcher.main      | Step 2: Loading images (resize=1.00)...
+[2026-02-11 04:16:33] INFO     | stitcher.preprocess | Loaded 20 / 20 images (100.0%)
+[2026-02-11 04:16:33] INFO     | stitcher.preprocess | Total images loaded: 20 (resize=1.00)
+[2026-02-11 04:16:33] INFO     | stitcher.main      | Loaded 20 images, tile size: 1228×768
+[2026-02-11 04:16:33] INFO     | stitcher.main      | Step 3: Preprocessing pipeline...
+[2026-02-11 04:16:33] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE START ===
+[2026-02-11 04:16:33] INFO     | stitcher.preprocess | Applying white balance (gray-world)...
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | White balance complete
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | Estimating flat-field from 20 images...
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | Flat-field estimated (sigma=409, shape=(768, 1228, 3))
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | Applying flat-field correction to 20 tiles...
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | Flat-field correction complete
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | Applying CLAHE (clip=2.0, grid=8)...
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | CLAHE complete
+[2026-02-11 04:16:34] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE COMPLETE (20 images) ===
+[2026-02-11 04:16:35] INFO     | stitcher.main      | Step 4: Computing tile sharpness...
+[2026-02-11 04:16:35] INFO     | stitcher.quality   | Tile sharpness: min=1107.3, max=2325.5, mean=1794.5
+[2026-02-11 04:16:35] INFO     | stitcher.main      | Step 5: Stitching mosaic...
+[2026-02-11 04:16:35] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 04:16:35] INFO     | stitcher.stitcher  | MOSAIC STITCHING — 20 tiles
+[2026-02-11 04:16:35] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 04:16:35] INFO     | stitcher.stitcher  | Auto-detected grid: 4×6 (20 tiles, 24 cells)
+[2026-02-11 04:16:35] INFO     | stitcher.stitcher  | Grid arranged: 4 rows × 6 cols (raster pattern)
+[2026-02-11 04:16:35] INFO     | stitcher.stitcher  | --- PHASE 1: Row Stitching (4 rows) ---
+[2026-02-11 04:16:35] INFO     | stitcher.stitcher  | Stitching row 0 (6 tiles)...
+[2026-02-11 04:16:38] INFO     | stitcher.stitcher  | Row 0 complete: 5537x1156
+[2026-02-11 04:16:38] INFO     | stitcher.stitcher  | Stitching row 1 (6 tiles)...
+[2026-02-11 04:16:41] INFO     | stitcher.stitcher  | Row 1 complete: 6387x768
+[2026-02-11 04:16:41] INFO     | stitcher.stitcher  | Stitching row 2 (6 tiles)...
+[2026-02-11 04:16:45] INFO     | stitcher.stitcher  | Row 2 complete: 7979x1923
+[2026-02-11 04:16:45] INFO     | stitcher.stitcher  | Stitching row 3 (2 tiles)...
+[2026-02-11 04:16:46] INFO     | stitcher.stitcher  | Row 3 complete: 1841x768
+[2026-02-11 04:16:46] INFO     | stitcher.stitcher  | --- PHASE 2: Vertical Assembly (4 rows) ---
+[2026-02-11 04:16:46] INFO     | stitcher.stitcher  | Stacking row 0 → 1
+[2026-02-11 04:16:49] INFO     | stitcher.stitcher  | Feature-aligned row 1 (error=0.89px, inliers=169)
+[2026-02-11 04:16:49] INFO     | stitcher.stitcher  | Stacking row 1 → 2
+[2026-02-11 04:16:55] INFO     | stitcher.stitcher  | Feature-aligned row 2 (error=0.94px, inliers=143)
+[2026-02-11 04:16:55] INFO     | stitcher.stitcher  | Stacking row 2 → 3
+[2026-02-11 04:17:11] INFO     | stitcher.stitcher  | Feature-aligned row 3 (error=1.08px, inliers=22)
+[2026-02-11 04:17:11] INFO     | stitcher.stitcher  | MOSAIC COMPLETE: 18321×4654 pixels (85.3 MP)
+[2026-02-11 04:17:11] INFO     | stitcher.main      | Step 6: Saving mosaic...
+[2026-02-11 04:17:11] INFO     | stitcher.main      | Mosaic saved: output_mosaic\IMG_5743_stitched.jpg (9.0 MB)
+[2026-02-11 04:17:11] INFO     | stitcher.main      | Step 7: Generating quality report...
+[2026-02-11 04:17:13] INFO     | stitcher.quality   | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:      20 / 20              ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   1794.5              ║
+║  Mosaic sharpness:      134.3              ║
+║  Avg reproj error:     0.85 px            ║
+║  Mosaic size:        18321×4654           ║
+║  Megapixels:           85.3 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 04:17:13] INFO     | stitcher.main      | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:      20 / 20              ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   1794.5              ║
+║  Mosaic sharpness:      134.3              ║
+║  Avg reproj error:     0.85 px            ║
+║  Mosaic size:        18321×4654           ║
+║  Megapixels:           85.3 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 04:17:13] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:17:13] INFO     | stitcher.main      | PIPELINE COMPLETE in 39.8 seconds (0.7 min)
+[2026-02-11 04:17:13] INFO     | stitcher.main      | Output: output_mosaic\IMG_5743_stitched.jpg
+[2026-02-11 04:17:13] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:25:07] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:25:07] INFO     | stitcher.main      | MICROSCOPY IMAGE STITCHING PIPELINE
+[2026-02-11 04:25:07] INFO     | stitcher.main      | TBC Sputum Sample — Mosaic Generator
+[2026-02-11 04:25:07] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:25:07] INFO     | stitcher.main      | Step 1: Discovering images in output_split\IMG_5743
+[2026-02-11 04:25:07] INFO     | stitcher.main      | Found 20 image files
+[2026-02-11 04:25:07] INFO     | stitcher.main      | Step 2: Loading images (resize=1.00)...
+[2026-02-11 04:25:07] INFO     | stitcher.preprocess | Loaded 20 / 20 images (100.0%)
+[2026-02-11 04:25:07] INFO     | stitcher.preprocess | Total images loaded: 20 (resize=1.00)
+[2026-02-11 04:25:07] INFO     | stitcher.main      | Loaded 20 images, tile size: 1228×768
+[2026-02-11 04:25:07] INFO     | stitcher.main      | Step 3: Preprocessing pipeline...
+[2026-02-11 04:25:07] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE START ===
+[2026-02-11 04:25:07] INFO     | stitcher.preprocess | Applying white balance (gray-world)...
+[2026-02-11 04:25:08] INFO     | stitcher.preprocess | White balance complete
+[2026-02-11 04:25:08] INFO     | stitcher.preprocess | Estimating flat-field from 20 images...
+[2026-02-11 04:25:09] INFO     | stitcher.preprocess | Flat-field estimated (sigma=409, shape=(768, 1228, 3))
+[2026-02-11 04:25:09] INFO     | stitcher.preprocess | Applying flat-field correction to 20 tiles...
+[2026-02-11 04:25:09] INFO     | stitcher.preprocess | Flat-field correction complete
+[2026-02-11 04:25:09] INFO     | stitcher.preprocess | Applying CLAHE (clip=2.0, grid=8)...
+[2026-02-11 04:25:09] INFO     | stitcher.preprocess | CLAHE complete
+[2026-02-11 04:25:09] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE COMPLETE (20 images) ===
+[2026-02-11 04:25:09] INFO     | stitcher.main      | Step 4: Computing tile sharpness...
+[2026-02-11 04:25:10] INFO     | stitcher.quality   | Tile sharpness: min=1107.3, max=2325.5, mean=1794.5
+[2026-02-11 04:25:10] INFO     | stitcher.main      | Step 5: Stitching mosaic...
+[2026-02-11 04:25:10] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 04:25:10] INFO     | stitcher.stitcher  | MOSAIC STITCHING — 20 tiles
+[2026-02-11 04:25:10] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 04:25:10] INFO     | stitcher.stitcher  | User-specified grid: 5×4
+[2026-02-11 04:25:10] INFO     | stitcher.stitcher  | Grid arranged: 5 rows × 4 cols (raster pattern)
+[2026-02-11 04:25:10] INFO     | stitcher.stitcher  | --- PHASE 1: Row Stitching (5 rows) ---
+[2026-02-11 04:25:10] INFO     | stitcher.stitcher  | Stitching row 0 (4 tiles)...
+[2026-02-11 04:25:12] INFO     | stitcher.stitcher  | Row 0 complete: 3068x768
+[2026-02-11 04:25:12] INFO     | stitcher.stitcher  | Stitching row 1 (4 tiles)...
+[2026-02-11 04:25:15] INFO     | stitcher.stitcher  | Row 1 complete: 3068x768
+[2026-02-11 04:25:15] INFO     | stitcher.stitcher  | Stitching row 2 (4 tiles)...
+[2026-02-11 04:25:17] INFO     | stitcher.stitcher  | Row 2 complete: 3068x768
+[2026-02-11 04:25:17] INFO     | stitcher.stitcher  | Stitching row 3 (4 tiles)...
+[2026-02-11 04:25:19] INFO     | stitcher.stitcher  | Row 3 complete: 3068x768
+[2026-02-11 04:25:19] INFO     | stitcher.stitcher  | Stitching row 4 (4 tiles)...
+[2026-02-11 04:25:22] INFO     | stitcher.stitcher  | Row 4 complete: 3068x768
+[2026-02-11 04:25:22] INFO     | stitcher.stitcher  | --- PHASE 2: Vertical Assembly (5 rows) ---
+[2026-02-11 04:25:22] INFO     | stitcher.stitcher  | Stacking row 0 → 1
+[2026-02-11 04:25:24] INFO     | stitcher.stitcher  | Feature-aligned row 1 (error=0.24px, inliers=1158)
+[2026-02-11 04:25:24] INFO     | stitcher.stitcher  | Stacking row 1 → 2
+[2026-02-11 04:25:26] INFO     | stitcher.stitcher  | Feature-aligned row 2 (error=0.13px, inliers=1064)
+[2026-02-11 04:25:26] INFO     | stitcher.stitcher  | Stacking row 2 → 3
+[2026-02-11 04:25:29] INFO     | stitcher.stitcher  | Feature-aligned row 3 (error=0.17px, inliers=814)
+[2026-02-11 04:25:29] INFO     | stitcher.stitcher  | Stacking row 3 → 4
+[2026-02-11 04:25:33] INFO     | stitcher.stitcher  | Feature-aligned row 4 (error=0.18px, inliers=584)
+[2026-02-11 04:25:33] INFO     | stitcher.stitcher  | MOSAIC COMPLETE: 3068×2304 pixels (7.1 MP)
+[2026-02-11 04:25:33] INFO     | stitcher.main      | Step 6: Saving mosaic...
+[2026-02-11 04:25:33] INFO     | stitcher.main      | Mosaic saved: output_mosaic\IMG_5743_fixed.jpg (4.3 MB)
+[2026-02-11 04:25:33] INFO     | stitcher.main      | Step 7: Generating quality report...
+[2026-02-11 04:25:33] INFO     | stitcher.quality   | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:      20 / 20              ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   1794.5              ║
+║  Mosaic sharpness:     1538.1              ║
+║  Avg reproj error:     0.25 px            ║
+║  Mosaic size:        3068×2304           ║
+║  Megapixels:            7.1 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 04:25:33] INFO     | stitcher.main      | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:      20 / 20              ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   1794.5              ║
+║  Mosaic sharpness:     1538.1              ║
+║  Avg reproj error:     0.25 px            ║
+║  Mosaic size:        3068×2304           ║
+║  Megapixels:            7.1 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 04:25:33] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:25:33] INFO     | stitcher.main      | PIPELINE COMPLETE in 25.7 seconds (0.4 min)
+[2026-02-11 04:25:33] INFO     | stitcher.main      | Output: output_mosaic\IMG_5743_fixed.jpg
+[2026-02-11 04:25:33] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:28:10] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:28:10] INFO     | stitcher.main      | MICROSCOPY IMAGE STITCHING PIPELINE
+[2026-02-11 04:28:10] INFO     | stitcher.main      | TBC Sputum Sample — Mosaic Generator
+[2026-02-11 04:28:10] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:28:10] INFO     | stitcher.main      | Step 1: Discovering images in output_split\IMG_5743
+[2026-02-11 04:28:10] INFO     | stitcher.main      | Found 20 image files
+[2026-02-11 04:28:10] INFO     | stitcher.main      | Step 2: Loading images (resize=1.00)...
+[2026-02-11 04:28:10] INFO     | stitcher.preprocess | Loaded 20 / 20 images (100.0%)
+[2026-02-11 04:28:10] INFO     | stitcher.preprocess | Total images loaded: 20 (resize=1.00)
+[2026-02-11 04:28:10] INFO     | stitcher.main      | Loaded 20 images, tile size: 1228×768
+[2026-02-11 04:28:10] INFO     | stitcher.main      | Step 3: Preprocessing pipeline...
+[2026-02-11 04:28:10] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE START ===
+[2026-02-11 04:28:10] INFO     | stitcher.preprocess | Applying white balance (gray-world)...
+[2026-02-11 04:28:10] INFO     | stitcher.preprocess | White balance complete
+[2026-02-11 04:28:10] INFO     | stitcher.preprocess | Estimating flat-field from 20 images...
+[2026-02-11 04:28:11] INFO     | stitcher.preprocess | Flat-field estimated (sigma=409, shape=(768, 1228, 3))
+[2026-02-11 04:28:11] INFO     | stitcher.preprocess | Applying flat-field correction to 20 tiles...
+[2026-02-11 04:28:11] INFO     | stitcher.preprocess | Flat-field correction complete
+[2026-02-11 04:28:11] INFO     | stitcher.preprocess | Applying CLAHE (clip=2.0, grid=8)...
+[2026-02-11 04:28:11] INFO     | stitcher.preprocess | CLAHE complete
+[2026-02-11 04:28:11] INFO     | stitcher.preprocess | === PREPROCESSING PIPELINE COMPLETE (20 images) ===
+[2026-02-11 04:28:11] INFO     | stitcher.main      | Step 4: Computing tile sharpness...
+[2026-02-11 04:28:11] INFO     | stitcher.quality   | Tile sharpness: min=1107.3, max=2325.5, mean=1794.5
+[2026-02-11 04:28:11] INFO     | stitcher.main      | Step 5: Stitching mosaic...
+[2026-02-11 04:28:11] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 04:28:11] INFO     | stitcher.stitcher  | MOSAIC STITCHING — 20 tiles
+[2026-02-11 04:28:11] INFO     | stitcher.stitcher  | ============================================================
+[2026-02-11 04:28:11] INFO     | stitcher.stitcher  | User-specified grid: 5×4
+[2026-02-11 04:28:11] INFO     | stitcher.stitcher  | Grid arranged: 5 rows × 4 cols (raster pattern)
+[2026-02-11 04:28:11] INFO     | stitcher.stitcher  | --- PHASE 1: Row Stitching (5 rows) ---
+[2026-02-11 04:28:11] INFO     | stitcher.stitcher  | Stitching row 0 (4 tiles)...
+[2026-02-11 04:28:13] INFO     | stitcher.stitcher  | Row 0 complete: 3068x768
+[2026-02-11 04:28:13] INFO     | stitcher.stitcher  | Stitching row 1 (4 tiles)...
+[2026-02-11 04:28:15] INFO     | stitcher.stitcher  | Row 1 complete: 3068x768
+[2026-02-11 04:28:15] INFO     | stitcher.stitcher  | Stitching row 2 (4 tiles)...
+[2026-02-11 04:28:18] INFO     | stitcher.stitcher  | Row 2 complete: 3068x768
+[2026-02-11 04:28:18] INFO     | stitcher.stitcher  | Stitching row 3 (4 tiles)...
+[2026-02-11 04:28:20] INFO     | stitcher.stitcher  | Row 3 complete: 3068x768
+[2026-02-11 04:28:20] INFO     | stitcher.stitcher  | Stitching row 4 (4 tiles)...
+[2026-02-11 04:28:22] INFO     | stitcher.stitcher  | Row 4 complete: 3068x768
+[2026-02-11 04:28:22] INFO     | stitcher.stitcher  | --- PHASE 2: Vertical Assembly (5 rows) ---
+[2026-02-11 04:28:22] INFO     | stitcher.stitcher  | Stacking row 0 → 1
+[2026-02-11 04:28:23] INFO     | stitcher.stitcher  | Feature-aligned row 1 (error=0.24px, inliers=1158)
+[2026-02-11 04:28:23] INFO     | stitcher.stitcher  | Stacking row 1 → 2
+[2026-02-11 04:28:25] INFO     | stitcher.stitcher  | Feature-aligned row 2 (error=0.13px, inliers=1064)
+[2026-02-11 04:28:25] INFO     | stitcher.stitcher  | Stacking row 2 → 3
+[2026-02-11 04:28:27] INFO     | stitcher.stitcher  | Feature-aligned row 3 (error=0.17px, inliers=814)
+[2026-02-11 04:28:27] INFO     | stitcher.stitcher  | Stacking row 3 → 4
+[2026-02-11 04:28:29] INFO     | stitcher.stitcher  | Feature-aligned row 4 (error=0.18px, inliers=584)
+[2026-02-11 04:28:29] INFO     | stitcher.stitcher  | MOSAIC COMPLETE: 3068×2304 pixels (7.1 MP)
+[2026-02-11 04:28:29] INFO     | stitcher.main      | Step 6: Saving mosaic...
+[2026-02-11 04:28:29] INFO     | stitcher.main      | Mosaic saved: output_mosaic\IMG_5743_fixed.jpg (4.3 MB)
+[2026-02-11 04:28:29] INFO     | stitcher.main      | Step 7: Generating quality report...
+[2026-02-11 04:28:29] INFO     | stitcher.quality   | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:      20 / 20              ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   1794.5              ║
+║  Mosaic sharpness:     1538.1              ║
+║  Avg reproj error:     0.25 px            ║
+║  Mosaic size:        3068×2304           ║
+║  Megapixels:            7.1 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 04:28:29] INFO     | stitcher.main      | 
+╔══════════════════════════════════════════════╗
+║          MOSAIC QUALITY REPORT               ║
+╠══════════════════════════════════════════════╣
+║  Tiles processed:      20 / 20              ║
+║  Coverage:            100.0%               ║
+║  Avg tile sharpness:   1794.5              ║
+║  Mosaic sharpness:     1538.1              ║
+║  Avg reproj error:     0.25 px            ║
+║  Mosaic size:        3068×2304           ║
+║  Megapixels:            7.1 MP             ║
+╚══════════════════════════════════════════════╝
+[2026-02-11 04:28:29] INFO     | stitcher.main      | ============================================================
+[2026-02-11 04:28:29] INFO     | stitcher.main      | PIPELINE COMPLETE in 19.3 seconds (0.3 min)
+[2026-02-11 04:28:29] INFO     | stitcher.main      | Output: output_mosaic\IMG_5743_fixed.jpg
+[2026-02-11 04:28:29] INFO     | stitcher.main      | ============================================================
