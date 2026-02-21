@@ -1,0 +1,5451 @@
+Notebook: 3SCA_SK4_Y7_ep110.ipynb
+Total cells: 925
+
+--- Cell 0 (markdown) ---
+# 1.1 Mounting Google Drive
+
+
+--- Cell 1 (code) ---
+from google.colab import drive
+drive.mount('/content/gdrive')
+
+
+--- Cell 2 (code) ---
+import pandas as pd
+from google.colab import drive
+
+drive.mount('/content/gdrive', force_remount=True)
+
+
+--- Cell 3 (markdown) ---
+# 1.2 Installing our dependencies
+
+**Note**: While installing dependencies it will prompt to restart runtime, don't worry just restart it and only run the above **1.1 Mounting google drive** cell.
+
+
+--- Cell 4 (code) ---
+#jangan upgrade numpy kalau mau train dataset
+#!pip install numpy --upgrade
+!pip install mahotas
+!pip install opencv-contrib-python
+
+
+--- Cell 5 (code) ---
+# Download YOLOv7 repository and install requirements
+#yg asli cmn dari wongkinyiu
+#jangan lupa ganti direktori download paket yolov7ny
+%cd /content/gdrive/MyDrive/37_Y7
+#%cd /content
+#!git clone https://github.com/WongKinYiu/yolov7.git
+%cd yolov7
+!pip install -r requirements.txt
+!pip install roboflow
+
+
+--- Cell 6 (code) ---
+%pip install scipy
+!pip install findpeaks
+!pip install --upgrade imutils
+
+
+--- Cell 7 (code) ---
+!pip install -U scikit-learn
+
+
+--- Cell 8 (code) ---
+!pip install colorama
+import colorama
+from colorama import Fore, Back
+print(Fore.BLACK + 'BLACK')
+print(Fore.BLUE + 'BLUE')
+print(Fore.CYAN + 'CYAN')
+print(Fore.GREEN + 'GREEN')
+print(Fore.LIGHTBLACK_EX + 'LIGHTBLACK_EX')
+print(Fore.LIGHTBLUE_EX + 'LIGHTBLUE_EX')
+print(Fore.LIGHTCYAN_EX + 'LIGHTCYAN_EX')
+print(Fore.LIGHTGREEN_EX + 'LIGHTGREEN_EX')
+print(Fore.LIGHTMAGENTA_EX + 'LIGHTMAGENTA_EX')
+print(Fore.LIGHTRED_EX + 'LIGHTRED_EX')
+print(Fore.LIGHTWHITE_EX + 'LIGHTWHITE_EX')
+print(Fore.LIGHTYELLOW_EX + 'LIGHTYELLOW_EX')
+print(Fore.MAGENTA + 'MAGENTA')
+print(Fore.RED + 'RED')
+print(Fore.RESET + 'RESET')
+print(Fore.WHITE + 'WHITE')
+print(Fore.YELLOW + 'YELLOW')
+
+class color:
+   PURPLE = '\033[95m'
+   CYAN = '\033[96m'
+   DARKCYAN = '\033[36m'
+   BLUE = '\033[94m'
+   GREEN = '\033[92m'
+   YELLOW = '\033[93m'
+   RED = '\033[91m'
+   BOLD = '\033[1m'
+   UNDERLINE = '\033[4m'
+   END = '\033[0m'
+
+import colorsys
+test_color = colorsys.hsv_to_rgb(359, 100, 100)
+print(test_color)
+
+
+--- Cell 9 (code) ---
+#Print Total AFB
+import os
+from skimage import data, io
+import matplotlib.pyplot as plt
+dirCrop='/content/gdrive/MyDrive/Hasil Uji SK4/YOLOv7/TB 1+/exp01A-154'
+dir=dirCrop
+for path in os.listdir(dirCrop):
+        image =io.imread(os.path.join(dir, path))
+        plt.figure(figsize=(8, 5))
+        plt.subplot(1, 2, 1), plt.title(os.path.basename(path)), plt.imshow(image), plt.axis('off')
+print('Total Boxes (Cropped):', len(os.listdir(dirCrop)), 'AFB')
+
+
+--- Cell 10 (markdown) ---
+#Pre-Requirement
+
+
+--- Cell 11 (code) ---
+#VGG
+from warnings import filterwarnings
+import tensorflow
+from PIL import Image
+import glob
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.preprocessing.image import load_img, save_img, img_to_array
+from tensorflow.keras.applications import VGG19
+from tensorflow.keras.applications.vgg19 import preprocess_input
+from tensorflow.keras.preprocessing import image
+from tensorflow.keras import backend as K
+from tensorflow.keras.layers import Input
+from tensorflow.keras.models import Model
+from tensorflow.keras.optimizers import Adam,SGD,RMSprop,Adamax
+from tensorflow.keras.utils import to_categorical
+from sklearn.preprocessing import LabelBinarizer
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
+from sklearn.metrics import confusion_matrix
+import matplotlib.pyplot as plt
+from tensorflow.keras.layers import Input, Dense, Flatten, Dropout, BatchNormalization, GlobalMaxPooling2D
+from tensorflow.keras.optimizers import Adam,Adadelta,RMSprop,Adagrad
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.callbacks import ModelCheckpoint, ReduceLROnPlateau,EarlyStopping
+from tensorflow.keras.layers import Conv2D, SeparableConv2D, MaxPool2D, LeakyReLU, Activation
+from tensorflow.keras.applications.imagenet_utils import preprocess_input
+import numpy as np
+import argparse
+import cv2
+from sklearn.metrics import precision_score
+from sklearn.metrics import recall_score
+from sklearn.metrics import f1_score
+from tensorflow.keras.models import Model, Sequential
+from sklearn.model_selection import StratifiedKFold
+import scipy
+import skimage
+from skimage.transform import resize
+import random
+import os
+import seaborn as sns
+from tqdm import tqdm
+
+
+# Import the necessary packages
+from __future__ import print_function
+import numpy as np
+import argparse
+import matplotlib.pyplot as plt
+import cv2
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from skimage.io import imshow, imread
+from skimage.color import rgb2hsv, hsv2rgb
+import matplotlib.patches as mpatches
+from skimage import data
+from skimage.filters import threshold_otsu
+from skimage.segmentation import clear_border
+from skimage.measure import label, regionprops
+from skimage.morphology import closing, square
+from skimage.color import label2rgb
+from skimage.filters import threshold_mean
+
+
+--- Cell 12 (code) ---
+# Import the necessary packages
+import cv2
+import cv2 as cv
+import numpy as np
+import mahotas as mh
+import mahotas.demos
+import argparse
+import time
+import matplotlib.pyplot as plt
+import tensorflow
+import glob
+import matplotlib.patches as mpatches
+import random
+import os
+import seaborn as sns
+import argparse
+import imutils
+import glob as glob
+from matplotlib import pyplot as plt
+#from __future__ import print_function
+from warnings import filterwarnings
+
+import scipy
+from scipy import ndimage
+from scipy.spatial.distance import euclidean
+from imutils import perspective
+from imutils import contours
+from tqdm import tqdm
+from pylab import imshow, show
+from scipy.spatial import distance as dist
+from imutils import perspective
+from imutils import contours
+from PIL import Image
+
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.preprocessing.image import load_img, save_img, img_to_array
+from tensorflow.keras.applications import VGG19
+from tensorflow.keras.applications.vgg19 import preprocess_input
+from tensorflow.keras.preprocessing import image
+from tensorflow.keras import backend as K
+from tensorflow.keras.layers import Input
+from tensorflow.keras.models import Model
+from tensorflow.keras.models import Model, Sequential
+from tensorflow.keras.optimizers import Adam,SGD,RMSprop,Adamax
+from tensorflow.keras.utils import to_categorical
+from tensorflow.keras.layers import Input, Dense, Flatten, Dropout, BatchNormalization, GlobalMaxPooling2D
+from tensorflow.keras.optimizers import Adam,Adadelta,RMSprop,Adagrad
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.callbacks import ModelCheckpoint, ReduceLROnPlateau,EarlyStopping
+from tensorflow.keras.layers import Conv2D, SeparableConv2D, MaxPool2D, LeakyReLU, Activation
+from tensorflow.keras.applications.imagenet_utils import preprocess_input
+import math
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from skimage.draw import ellipse
+#from skimage.measure import label, regionprops, regionprops_table
+from skimage.transform import rotate
+import pandas
+from sklearn import preprocessing
+from sklearn.preprocessing import LabelBinarizer
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
+from sklearn.metrics import confusion_matrix
+from sklearn.metrics import precision_score
+from sklearn.metrics import recall_score
+from sklearn.metrics import f1_score
+from sklearn.model_selection import StratifiedKFold
+
+
+import skimage
+from skimage import data
+from skimage import data, io
+from skimage.transform import resize
+from skimage.util import img_as_ubyte
+from skimage.io import imshow, imread
+from skimage.color import rgb2hsv, hsv2rgb
+from skimage import io, filters
+from skimage.filters import threshold_otsu
+from skimage.filters import threshold_mean
+from skimage.segmentation import clear_border
+from skimage.measure import label, regionprops, regionprops_table
+from skimage.morphology import closing, square
+from skimage.color import label2rgb
+from skimage import measure
+from skimage.color import rgb2hsv
+from skimage.color import rgb2xyz
+from skimage.color import rgb2rgbcie
+from skimage.exposure import histogram
+
+from sklearn.preprocessing import LabelBinarizer
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
+from sklearn.metrics import confusion_matrix
+from sklearn.metrics import precision_score
+from sklearn.metrics import recall_score
+from sklearn.metrics import f1_score
+from sklearn.model_selection import StratifiedKFold
+
+
+--- Cell 13 (markdown) ---
+# Hasil Simulasi
+
+
+--- Cell 14 (code) ---
+#Print Total AFB
+import os
+from skimage import data, io
+import matplotlib.pyplot as plt
+dirCrop='/content/gdrive/MyDrive/Hasil Uji SK4/YOLOv7/TB 1+/exp01A-154'
+dir=dirCrop
+for path in os.listdir(dirCrop):
+        image =io.imread(os.path.join(dir, path))
+        plt.figure(figsize=(8, 5))
+        plt.subplot(1, 2, 1), plt.title(os.path.basename(path)), plt.imshow(image), plt.axis('off')
+print('Total Boxes (Cropped):', len(os.listdir(dirCrop)), 'AFB')
+
+
+--- Cell 15 (markdown) ---
+# **2. Getting Our Dataset**
+
+If you haven't followed the link to dataset given in description, here it is again [Trash Dataset](https://roboflow.com/as-waste)
+
+- Follow the link and sign in to your Roboflow account. If you haven't signed up before, first sign up and then sign in
+- Once you are login, click the **Download this Dataset** tab in the top right corner
+- A dialogue box will open, select the YOLOv7 format, check the **Show download code** option and press continue.
+- A download code will appear
+
+
+--- Cell 16 (code) ---
+#!pip install roboflow
+
+from roboflow import Roboflow
+rf = Roboflow(api_key="zcDIgks11LAMc0lolfUP")
+project = rf.workspace("citra").project("tes-j15gl")
+dataset = project.version(11).download("yolov7")
+
+
+--- Cell 17 (code) ---
+#SCA AFB 371 images
+#!pip install roboflow
+
+from roboflow import Roboflow
+rf = Roboflow(api_key="KoBPEdoIoyCqsLfB1mfo")
+project = rf.workspace("suci-aulia").project("afb-test-y7")
+dataset = project.version(9).download("yolov7")
+
+
+--- Cell 18 (code) ---
+#SCA AFB 120 images
+
+from roboflow import Roboflow
+rf = Roboflow(api_key="KoBPEdoIoyCqsLfB1mfo")
+project = rf.workspace("suci-aulia").project("afb-test-y7")
+dataset = project.version(2).download("yolov7")
+
+
+--- Cell 19 (markdown) ---
+# **3. Run YOLOv7 Training**
+
+
+--- Cell 20 (markdown) ---
+# 3.1 Getting our pretrained model, you can choose any model from below to fine-tune
+
+**Uncomment the model you want to finetune**
+
+There are five available model, uncomment the one which you want to train. For this we will be finetuning **yolov7.pt** model
+
+
+--- Cell 21 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+
+
+--- Cell 22 (code) ---
+%%bash
+#wget -P /content/gdrive/MyDrive/yolov7 https://github.com/WongKinYiu/yolov7/releases/download/v0.1/yolov7.pt
+#wget -P /content/gdrive/MyDrive/yolov7 https://github.com/WongKinYiu/yolov7/releases/download/v0.1/yolov7x.pt
+wget https://github.com/WongKinYiu/yolov7/releases/download/v0.1/yolov7-w6.pt
+# wget -P /content/gdrive/MyDrive/yolov7 https://github.com/WongKinYiu/yolov7/releases/download/v0.1/yolov7-e6.pt
+# wget -P /content/gdrive/MyDrive/yolov7 https://github.com/WongKinYiu/yolov7/releases/download/v0.1/yolov7-d6.pt
+# wget -P /content/gdrive/MyDrive/yolov7 https://github.com/WongKinYiu/yolov7/releases/download/v0.1/yolov7-e6e.pt
+
+
+--- Cell 23 (markdown) ---
+# 3.2 Start Training
+
+**Note**
+
+[To get the full list of training arguments follow the link](https://github.com/WongKinYiu/yolov7/blob/main/train.py)
+
+Some important arguments to know
+- **configuration**: In the main yolov7 folder go to cfg/training folder and select the path of appropriate configuration file. Give the relative path to the file in **--cfg** argument
+- **data** the path to data folder, it will be automatically catered
+- **weights** path to pretrained weights given by **--weights** argument
+
+
+<br><br>
+
+**Note for resuming training from checkpoint** <br>
+By default, the checkpoints for the epoch are stored in folder, yolov7/runs/train, give the relative path to last epoch checkpoints
+
+
+--- Cell 24 (code) ---
+#wandb: Install Weights & Biases for YOLOR logging with 'pip install wandb' (recommended)
+
+
+--- Cell 25 (code) ---
+pip install wandb
+
+
+--- Cell 26 (markdown) ---
+#Roboflow 37
+
+
+--- Cell 27 (markdown) ---
+##Yolov7w6-371-110epoch-size1256
+
+
+--- Cell 28 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+!python train_aux.py  --name Yolov7w6-371-110epoch-noresize --batch 4 --cfg /content/gdrive/MyDrive/37_Y7/yolov7/cfg/training/yolov7-w6.yaml --epochs 110 --img 1256 --data /content/gdrive/MyDrive/37_Y7/yolov7/tes-11/data.yaml --weights yolov7-w6.pt --hyp data/hyp.scratch.custom.yaml --device 0 --workers 8
+
+
+--- Cell 29 (markdown) ---
+##Yolov7w6-371-200epoch-size1256
+
+
+--- Cell 30 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+!python train_aux.py  --name Yolov7w6-371-200epoch-noresize --batch 4 --cfg /content/gdrive/MyDrive/37_Y7/yolov7/cfg/training/yolov7-w6.yaml --epochs 200 --img 1256 --data /content/gdrive/MyDrive/37_Y7/yolov7/tes-11/data.yaml --weights yolov7-w6.pt --hyp data/hyp.scratch.custom.yaml --device 0 --workers 8
+
+
+--- Cell 31 (code) ---
+%c
+
+
+--- Cell 32 (markdown) ---
+##Yolov7w6-371-120epoch-1256
+
+
+--- Cell 33 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+!python train_aux.py  --name Yolov7w6-371-120epoch-noresize --batch 4 --cfg /content/gdrive/MyDrive/37_Y7/yolov7/cfg/training/yolov7-w6.yaml --epochs 120 --img 1256 --data /content/gdrive/MyDrive/37_Y7/yolov7/tes-11/data.yaml --weights yolov7-w6.pt --hyp data/hyp.scratch.custom.yaml --device 0 --workers 8
+
+
+--- Cell 34 (markdown) ---
+##Yolov7w6-371-900epoch-1024
+
+
+--- Cell 35 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+!python train_aux.py  --name Yolov7w6-371-900epoch-noresize --batch 4 --cfg /content/gdrive/MyDrive/37_Y7/yolov7/cfg/training/yolov7-w6.yaml --epochs 900 --img 1024 --data /content/gdrive/MyDrive/37_Y7/yolov7/tes-11/data.yaml --weights yolov7-w6.pt --hyp data/hyp.scratch.custom.yaml --device 0 --workers 8
+
+
+--- Cell 36 (markdown) ---
+##Yolov7w6-371-10epoch-noresize
+
+
+--- Cell 37 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+!python train_aux.py  --name Yolov7w6-371-10epoch-noresize --batch 2 --cfg /content/gdrive/MyDrive/37_Y7/yolov7/cfg/training/yolov7-w6.yaml --epochs 10 --img 1024 --data /content/gdrive/MyDrive/37_Y7/yolov7/tes-11/data.yaml --weights yolov7-w6.pt --hyp data/hyp.scratch.custom.yaml --device 0 --workers 8
+
+
+--- Cell 38 (markdown) ---
+##Yolov7w6-371-60epoch-noresize
+
+
+--- Cell 39 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+!python train_aux.py  --name Yolov7w6-371-60epoch-noresize --batch 2 --cfg /content/gdrive/MyDrive/37_Y7/yolov7/cfg/training/yolov7-w6.yaml --epochs 60 --img 2000 --data /content/gdrive/MyDrive/37_Y7/yolov7/tes-11/data.yaml --weights yolov7-w6.pt --hyp data/hyp.scratch.custom.yaml --device 0 --workers 8
+
+
+--- Cell 40 (markdown) ---
+##Juli
+
+
+--- Cell 41 (code) ---
+%cd /content/gdrive/MyDrive/yolov7
+!python train.py --batch 16 --cfg cfg/training/yolov7.yaml --epochs 55 --data {dataset.location}/data.yaml --weights 'yolov7.pt' --device 0
+
+
+--- Cell 42 (code) ---
+%cd /content/gdrive/MyDrive/yolov7
+!python train.py --batch 16 --cfg cfg/training/yolov7.yaml --epochs 3200 --data {dataset.location}/data.yaml --weights 'yolov7.pt' --device 0
+
+
+--- Cell 43 (code) ---
+#Download pemodelan
+#export your model's weights for future use
+from google.colab import files
+#files.download('./runs/train/exp/weights/best.pt')
+files.download('./runs/train/exp3/weights/epoch_3199.pt')
+
+
+--- Cell 44 (markdown) ---
+# **4. Evaluation**
+
+- Note the checkpoints from training will be stored by default in runs/train/exp. Take the path of the latest checkpoint
+
+We can evaluate the performance of our custom training using the provided evalution script.
+
+Note we can adjust the below custom arguments. For details, see [the arguments accepted by detect.py](https://github.com/WongKinYiu/yolov7/blob/main/detect.py#L154).
+
+
+--- Cell 45 (markdown) ---
+# 4.1 F1 and Precision Recall Curve
+
+
+--- Cell 46 (code) ---
+from IPython.display import Image
+#display(Image("/content/gdrive/MyDrive/yolov7/runs/train/exp3/F1_curve.png", width=400, height=400))
+#display(Image("/content/gdrive/MyDrive/yolov7/runs/train/exp3/PR_curve.png", width=400, height=400))
+display(Image("/content/gdrive/MyDrive/yolov7/runs/train/exp3/confusion_matrix.png", width=500, height=500))
+
+
+--- Cell 47 (markdown) ---
+# 5.1.1 Run the below cell to evaluate on test images
+
+
+--- Cell 48 (markdown) ---
+#AGUSTUS
+
+
+--- Cell 49 (markdown) ---
+#YOLO7 W6
+
+
+--- Cell 50 (code) ---
+%cd /content/gdrive/MyDrive/37_Y7/yolov7
+
+
+--- Cell 51 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/Trial
+
+
+--- Cell 52 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/Trial
+
+
+--- Cell 53 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 54 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/371_Y7/yolov7/yolov7/runs/train/Yolov7w6-37-60epoch-noresize3/weights/best.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 55 (markdown) ---
+##2+
+
+
+--- Cell 56 (markdown) ---
+###TB+2/25095201A-310
+
+
+--- Cell 57 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201A-310
+
+
+--- Cell 58 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/371_Y7/yolov7/yolov7/runs/train/Yolov7w6-37-60epoch-noresize3/weights/best.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201B-310
+
+
+--- Cell 59 (markdown) ---
+##+3
+
+
+--- Cell 60 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 61 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-200epoch-noresize3/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 62 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-120epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 63 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-60epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 64 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-900epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 65 (code) ---
+
+
+
+--- Cell 66 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 67 (code) ---
+
+
+
+--- Cell 68 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/best_16_1200.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 69 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-37-1500epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 70 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/371_Y7/yolov7/yolov7/runs/train/Yolov7w6-37-60epoch-noresize3/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A10-203
+
+
+--- Cell 71 (markdown) ---
+##Negative
+
+
+--- Cell 72 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/371_Y7/yolov7/yolov7/runs/train/Yolov7w6-37-60epoch-noresize3/weights/best.pt --conf 0.4 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 73 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/371_Y7/yolov7/yolov7/runs/train/Yolov7w6-37-60epoch-noresize3/weights/best.pt --conf 0.3 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 74 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/371_Y7/yolov7/yolov7/runs/train/Yolov7w6-37-60epoch-noresize3/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 75 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/yolov7/crop/*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/371_Y7/yolov7/yolov7/runs/train/Yolov7w6-37-60epoch-noresize3/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 76 (markdown) ---
+#Testing Conf=0.1
+
+
+--- Cell 77 (markdown) ---
+##Negative
+
+
+--- Cell 78 (markdown) ---
+### NEGATIF/25012301A-356
+
+
+--- Cell 79 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 80 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 81 (markdown) ---
+### NEGATIF/25014002B-360
+
+
+--- Cell 82 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 83 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 84 (markdown) ---
+### NEGATIF/25022602A-417
+
+
+--- Cell 85 (code) ---
+# Run evaluation
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25022602A-417
+
+
+--- Cell 86 (markdown) ---
+
+
+
+--- Cell 87 (markdown) ---
+###NEGATIF/25049001 A 20
+
+
+--- Cell 88 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001A-20
+
+
+--- Cell 89 (markdown) ---
+###NEGATIF/25049001B-20
+
+
+--- Cell 90 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001B-20
+
+
+--- Cell 91 (markdown) ---
+### NEGATIF/25065001B-125
+
+
+--- Cell 92 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25065001B-125
+
+
+--- Cell 93 (markdown) ---
+### NEGATIF/25066602A-153
+
+
+--- Cell 94 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25066602A-153
+
+
+--- Cell 95 (markdown) ---
+###NEGATIF/25090106A-274
+
+
+--- Cell 96 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106A-274
+
+
+--- Cell 97 (markdown) ---
+###NEGATIF/25090106B-274
+
+
+--- Cell 98 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106B-274
+
+
+--- Cell 99 (markdown) ---
+###NEGATIF/25077801B-193
+
+
+--- Cell 100 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25077801B-193
+
+
+--- Cell 101 (markdown) ---
+###NEGATIF/25078502A-230
+
+
+--- Cell 102 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230
+
+
+--- Cell 103 (markdown) ---
+###NEGATIF/25084301A-229
+
+
+--- Cell 104 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25084301A-229
+
+
+--- Cell 105 (markdown) ---
+###NEGATIF/25089101B-248
+
+
+--- Cell 106 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25089101B-248
+
+
+--- Cell 107 (markdown) ---
+Testing epoch=110
+
+
+--- Cell 108 (markdown) ---
+##Scanty
+
+
+--- Cell 109 (markdown) ---
+### /Scanty/25001201A-206
+
+
+--- Cell 110 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25001201A-206
+
+
+--- Cell 111 (markdown) ---
+###/Scanty/25014101B-355
+
+
+--- Cell 112 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014101B-355
+
+
+--- Cell 113 (markdown) ---
+###/Scanty/25014801A-367
+
+
+--- Cell 114 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014801A-367
+
+
+--- Cell 115 (markdown) ---
+###/Scanty/25007801B-285_9AFB
+
+
+--- Cell 116 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25007801B-285_9AFB
+
+
+--- Cell 117 (markdown) ---
+### /Scanty/25005101B-229_4AFB
+
+
+--- Cell 118 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25005101B-229_4AFB
+
+
+--- Cell 119 (markdown) ---
+### /Scanty/25018001B-392
+
+
+--- Cell 120 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392
+
+
+--- Cell 121 (markdown) ---
+### /Scanty/25070501A156_21AFB
+
+
+--- Cell 122 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501A156_21AFB
+
+
+--- Cell 123 (markdown) ---
+###/Scanty/25070501B156_6AFB
+
+
+--- Cell 124 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501B156_6AFB
+
+
+--- Cell 125 (markdown) ---
+###/Scanty/25070801A164_6AFB
+
+
+--- Cell 126 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164_6AFB
+
+
+--- Cell 127 (markdown) ---
+###/Scanty/25080301A201_12AFB
+
+
+--- Cell 128 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25080301A201_12AFB
+
+
+--- Cell 129 (markdown) ---
+###/Scanty/25094501A303_6AFB
+
+
+--- Cell 130 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501A303_6AFB
+
+
+--- Cell 131 (markdown) ---
+###/Scanty/25094501B303_6AFB
+
+
+--- Cell 132 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501B303_6AFB
+
+
+--- Cell 133 (markdown) ---
+##TB+1
+
+
+--- Cell 134 (markdown) ---
+### /TB+1/25001001B-204
+
+
+--- Cell 135 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25001001B-204
+
+
+--- Cell 136 (markdown) ---
+### /TB+1/25005001A-220
+
+
+--- Cell 137 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 138 (markdown) ---
+### /TB+1/25012501A-342
+
+
+--- Cell 139 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25012501A-342
+
+
+--- Cell 140 (markdown) ---
+###/TB+1/25013501A-344
+
+
+--- Cell 141 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501A-344
+
+
+--- Cell 142 (markdown) ---
+###/TB+1/25018601B-399
+
+
+--- Cell 143 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25018601B-399
+
+
+--- Cell 144 (markdown) ---
+### /TB+1/25023301A-420
+
+
+--- Cell 145 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25023301A-420
+
+
+--- Cell 146 (markdown) ---
+### /TB+1/25051901A-35
+
+
+--- Cell 147 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 148 (markdown) ---
+###/TB+1/25070602A-154
+
+
+--- Cell 149 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25070602A-154
+
+
+--- Cell 150 (markdown) ---
+###/TB+1/25080301B-201
+
+
+--- Cell 151 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 152 (markdown) ---
+###TB+1/25095601A-313
+
+
+--- Cell 153 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601A-313
+
+
+--- Cell 154 (markdown) ---
+###/TB+1/25095601B-313
+
+
+--- Cell 155 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601B-313
+
+
+--- Cell 156 (markdown) ---
+##TB2+
+
+
+--- Cell 157 (markdown) ---
+###TB+2/25001101B-205
+
+
+--- Cell 158 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25001101B-205
+
+
+--- Cell 159 (markdown) ---
+###/TB+2/25005201A-230
+
+
+--- Cell 160 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25005201A-230
+
+
+--- Cell 161 (markdown) ---
+### /TB+2/25007901A-286
+
+
+--- Cell 162 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25007901A-286
+
+
+--- Cell 163 (markdown) ---
+###/TB+2/25008001A-294
+
+
+--- Cell 164 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008001A-294
+
+
+--- Cell 165 (markdown) ---
+###TB+2/25008101B-295
+
+
+--- Cell 166 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008101B-295
+
+
+--- Cell 167 (markdown) ---
+###/TB+2/25008201A-313
+
+
+--- Cell 168 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008201A-313
+
+
+--- Cell 169 (markdown) ---
+###/TB+2/25009704A-33
+
+
+--- Cell 170 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704A-33
+
+
+--- Cell 171 (markdown) ---
+###/TB+2/25009704B-33
+
+
+--- Cell 172 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704B-33
+
+
+--- Cell 173 (markdown) ---
+###/TB+2/25012101A-331
+
+
+--- Cell 174 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25012101A-331
+
+
+--- Cell 175 (markdown) ---
+###/TB+2/25013501B-344
+
+
+--- Cell 176 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013501B-344
+
+
+--- Cell 177 (markdown) ---
+###/TB+2/25013901B-357
+
+
+--- Cell 178 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901B-357
+
+
+--- Cell 179 (markdown) ---
+###/TB+2/25017301A-371
+
+
+--- Cell 180 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25017301A-371
+
+
+--- Cell 181 (markdown) ---
+###/TB+2/25095201A-310
+
+
+--- Cell 182 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201A-310
+
+
+--- Cell 183 (markdown) ---
+###/TB+2/25095201B-310
+
+
+--- Cell 184 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201B-310
+
+
+--- Cell 185 (markdown) ---
+##TB3+
+
+
+--- Cell 186 (markdown) ---
+### TB+3/25000901A1-203
+
+
+--- Cell 187 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A1-203
+
+
+--- Cell 188 (markdown) ---
+### TB+3/25004901A1-219
+
+
+--- Cell 189 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25004901A1-219
+
+
+--- Cell 190 (markdown) ---
+###TB+3/25005401B1-240
+
+
+--- Cell 191 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25005401B1-240
+
+
+--- Cell 192 (markdown) ---
+###TB+3/25006901A1-265
+
+
+--- Cell 193 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25006901A1-265
+
+
+--- Cell 194 (markdown) ---
+###/TB+3/25008101A1-295
+
+
+--- Cell 195 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008101A1-295
+
+
+--- Cell 196 (markdown) ---
+###/TB+3/25008501A1-299
+
+
+--- Cell 197 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008501A1-299
+
+
+--- Cell 198 (markdown) ---
+### /TB+3/25009801B1-309
+
+
+--- Cell 199 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25009801B1-309
+
+
+--- Cell 200 (markdown) ---
+###/TB+3/25012101B1-331
+
+
+--- Cell 201 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25012101B1-331
+
+
+--- Cell 202 (markdown) ---
+###TB+3/25021601A1-401
+
+
+--- Cell 203 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25021601A1-401
+
+
+--- Cell 204 (markdown) ---
+###/TB+3/25023901A-423
+
+
+--- Cell 205 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25023901A-423
+
+
+--- Cell 206 (markdown) ---
+###/TB+3/25024001A-425
+
+
+--- Cell 207 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25024001A-425
+
+
+--- Cell 208 (markdown) ---
+###/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 209 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 210 (markdown) ---
+###/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 211 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 212 (markdown) ---
+###/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 213 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 214 (markdown) ---
+###/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 215 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 216 (markdown) ---
+#Testing Conf=0.2
+
+
+--- Cell 217 (markdown) ---
+##Negative
+
+
+--- Cell 218 (markdown) ---
+### NEGATIF/25012301A-356
+
+
+--- Cell 219 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 220 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 221 (markdown) ---
+### NEGATIF/25014002B-360
+
+
+--- Cell 222 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 223 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 224 (markdown) ---
+### NEGATIF/25022602A-417
+
+
+--- Cell 225 (code) ---
+# Run evaluation
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25022602A-417
+
+
+--- Cell 226 (markdown) ---
+
+
+
+--- Cell 227 (markdown) ---
+###NEGATIF/25049001 A 20
+
+
+--- Cell 228 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001A-20
+
+
+--- Cell 229 (markdown) ---
+###NEGATIF/25049001B-20
+
+
+--- Cell 230 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001B-20
+
+
+--- Cell 231 (markdown) ---
+### NEGATIF/25065001B-125
+
+
+--- Cell 232 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25065001B-125
+
+
+--- Cell 233 (markdown) ---
+### NEGATIF/25066602A-153
+
+
+--- Cell 234 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25066602A-153
+
+
+--- Cell 235 (markdown) ---
+###NEGATIF/25090106A-274
+
+
+--- Cell 236 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106A-274
+
+
+--- Cell 237 (markdown) ---
+###NEGATIF/25090106B-274
+
+
+--- Cell 238 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106B-274
+
+
+--- Cell 239 (markdown) ---
+###NEGATIF/25077801B-193
+
+
+--- Cell 240 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25077801B-193
+
+
+--- Cell 241 (markdown) ---
+###NEGATIF/25078502A-230
+
+
+--- Cell 242 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230
+
+
+--- Cell 243 (markdown) ---
+###NEGATIF/25084301A-229
+
+
+--- Cell 244 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25084301A-229
+
+
+--- Cell 245 (markdown) ---
+###NEGATIF/25089101B-248
+
+
+--- Cell 246 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25089101B-248
+
+
+--- Cell 247 (markdown) ---
+Testing epoch=110
+
+
+--- Cell 248 (markdown) ---
+##TB+1
+
+
+--- Cell 249 (markdown) ---
+### /TB+1/25001001B-204
+
+
+--- Cell 250 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25001001B-204
+
+
+--- Cell 251 (code) ---
+#Print Total AFB
+import os
+from skimage import data, io
+import matplotlib.pyplot as plt
+dirCrop='/content/gdrive/MyDrive/yolov7/crop'
+dir=dirCrop
+'''
+for path in os.listdir(dirCrop):
+        image =io.imread(os.path.join(dir, path))
+        plt.figure(figsize=(8, 5))
+        plt.subplot(1, 2, 1), plt.title(os.path.basename(path)), plt.imshow(image), plt.axis('off')'
+'''
+print('Total Boxes (Cropped):', len(os.listdir(dirCrop)), 'AFB')
+
+
+--- Cell 252 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25001001B-204
+
+
+--- Cell 253 (markdown) ---
+### /TB+1/25005001A-220
+
+
+--- Cell 254 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 255 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 256 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 257 (markdown) ---
+### /TB+1/25012501A-342
+
+
+--- Cell 258 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25012501A-342
+
+
+--- Cell 259 (markdown) ---
+###/TB+1/25013501A-344
+
+
+--- Cell 260 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501A-344
+
+
+--- Cell 261 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501A-344
+
+
+--- Cell 262 (markdown) ---
+###/TB+1/25018601B-399
+
+
+--- Cell 263 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25018601B-399
+
+
+--- Cell 264 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25018601B-399
+
+
+--- Cell 265 (markdown) ---
+### /TB+1/25023301A-420
+
+
+--- Cell 266 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25023301A-420
+
+
+--- Cell 267 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25023301A-420
+
+
+--- Cell 268 (markdown) ---
+### /TB+1/25051901A-35
+
+
+--- Cell 269 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 270 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 271 (markdown) ---
+###/TB+1/25070602A-154
+
+
+--- Cell 272 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25070602A-154
+
+
+--- Cell 273 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25070602A-154
+
+
+--- Cell 274 (markdown) ---
+###/TB+1/25080301B-201
+
+
+--- Cell 275 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 276 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 277 (markdown) ---
+###TB+1/25095601A-313
+
+
+--- Cell 278 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601A-313
+
+
+--- Cell 279 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/yolov7/runs/train/exp/weights/best_227.pt --conf 0.5 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601A-313
+
+
+--- Cell 280 (markdown) ---
+###/TB+1/25095601B-313
+
+
+--- Cell 281 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601B-313
+
+
+--- Cell 282 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601B-313
+
+
+--- Cell 283 (markdown) ---
+##TB2+
+
+
+--- Cell 284 (markdown) ---
+###TB+2/25001101B-205
+
+
+--- Cell 285 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25001101B-205
+
+
+--- Cell 286 (markdown) ---
+###/TB+2/25005201A-230
+
+
+--- Cell 287 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25005201A-230
+
+
+--- Cell 288 (markdown) ---
+### /TB+2/25007901A-286
+
+
+--- Cell 289 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25007901A-286
+
+
+--- Cell 290 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25007901A-286
+
+
+--- Cell 291 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25007901A-286
+
+
+--- Cell 292 (markdown) ---
+###/TB+2/25008001A-294
+
+
+--- Cell 293 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008001A-294
+
+
+--- Cell 294 (markdown) ---
+###TB+2/25008101B-295
+
+
+--- Cell 295 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008101B-295
+
+
+--- Cell 296 (markdown) ---
+###/TB+2/25008201A-313
+
+
+--- Cell 297 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008201A-313
+
+
+--- Cell 298 (markdown) ---
+###/TB+2/25009704A-33
+
+
+--- Cell 299 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704A-33
+
+
+--- Cell 300 (markdown) ---
+###/TB+2/25009704B-33
+
+
+--- Cell 301 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704B-33
+
+
+--- Cell 302 (markdown) ---
+###/TB+2/25012101A-331
+
+
+--- Cell 303 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25012101A-331
+
+
+--- Cell 304 (markdown) ---
+###/TB+2/25013501B-344
+
+
+--- Cell 305 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013501B-344
+
+
+--- Cell 306 (markdown) ---
+###/TB+2/25013901B-357
+
+
+--- Cell 307 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901B-357
+
+
+--- Cell 308 (markdown) ---
+###/TB+2/25017301A-371
+
+
+--- Cell 309 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25017301A-371
+
+
+--- Cell 310 (markdown) ---
+###/TB+2/25095201A-310
+
+
+--- Cell 311 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201A-310
+
+
+--- Cell 312 (markdown) ---
+###/TB+2/25095201B-310
+
+
+--- Cell 313 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201B-310
+
+
+--- Cell 314 (markdown) ---
+##Scanty
+
+
+--- Cell 315 (markdown) ---
+### /Scanty/25001201A-206
+
+
+--- Cell 316 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25001201A-206
+
+
+--- Cell 317 (markdown) ---
+###/Scanty/25014101B-355
+
+
+--- Cell 318 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014101B-355
+
+
+--- Cell 319 (markdown) ---
+###/Scanty/25014801A-367
+
+
+--- Cell 320 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014801A-367
+
+
+--- Cell 321 (markdown) ---
+###/Scanty/25007801B-285_9AFB
+
+
+--- Cell 322 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25007801B-285_9AFB
+
+
+--- Cell 323 (markdown) ---
+### /Scanty/25005101B-229_4AFB
+
+
+--- Cell 324 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25005101B-229_4AFB
+
+
+--- Cell 325 (markdown) ---
+### /Scanty/25018001B-392
+
+
+--- Cell 326 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392
+
+
+--- Cell 327 (markdown) ---
+### /Scanty/25070501A156_21AFB
+
+
+--- Cell 328 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501A156_21AFB
+
+
+--- Cell 329 (markdown) ---
+###/Scanty/25070501B156_6AFB
+
+
+--- Cell 330 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501B156_6AFB
+
+
+--- Cell 331 (markdown) ---
+###/Scanty/25070801A164_6AFB
+
+
+--- Cell 332 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164_6AFB
+
+
+--- Cell 333 (markdown) ---
+###/Scanty/25080301A201_12AFB
+
+
+--- Cell 334 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25080301A201_12AFB
+
+
+--- Cell 335 (markdown) ---
+###/Scanty/25094501A303_6AFB
+
+
+--- Cell 336 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501A303_6AFB
+
+
+--- Cell 337 (markdown) ---
+###/Scanty/25094501B303_6AFB
+
+
+--- Cell 338 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501B303_6AFB
+
+
+--- Cell 339 (markdown) ---
+##TB3+
+
+
+--- Cell 340 (markdown) ---
+### TB+3/25000901A1-203
+
+
+--- Cell 341 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A1-203
+
+
+--- Cell 342 (markdown) ---
+### TB+3/25004901A1-219
+
+
+--- Cell 343 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25004901A1-219
+
+
+--- Cell 344 (markdown) ---
+###TB+3/25005401B1-240
+
+
+--- Cell 345 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25005401B1-240
+
+
+--- Cell 346 (markdown) ---
+###TB+3/25006901A1-265
+
+
+--- Cell 347 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25006901A1-265
+
+
+--- Cell 348 (markdown) ---
+###/TB+3/25008101A1-295
+
+
+--- Cell 349 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008101A1-295
+
+
+--- Cell 350 (markdown) ---
+###/TB+3/25008501A1-299
+
+
+--- Cell 351 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008501A1-299
+
+
+--- Cell 352 (markdown) ---
+### /TB+3/25009801B1-309
+
+
+--- Cell 353 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25009801B1-309
+
+
+--- Cell 354 (markdown) ---
+###/TB+3/25012101B1-331
+
+
+--- Cell 355 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25012101B1-331
+
+
+--- Cell 356 (markdown) ---
+###TB+3/25021601A1-401
+
+
+--- Cell 357 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25021601A1-401
+
+
+--- Cell 358 (markdown) ---
+###/TB+3/25023901A-423
+
+
+--- Cell 359 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25023901A-423
+
+
+--- Cell 360 (markdown) ---
+###/TB+3/25024001A-425
+
+
+--- Cell 361 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25024001A-425
+
+
+--- Cell 362 (markdown) ---
+###/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 363 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 364 (markdown) ---
+###/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 365 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 366 (markdown) ---
+###/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 367 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 368 (markdown) ---
+###/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 369 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 370 (markdown) ---
+#Testing Conf=0.15
+
+
+--- Cell 371 (markdown) ---
+##Negative
+
+
+--- Cell 372 (markdown) ---
+### NEGATIF/25012301A-356
+
+
+--- Cell 373 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 374 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 375 (markdown) ---
+### NEGATIF/25014002B-360
+
+
+--- Cell 376 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 377 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 378 (markdown) ---
+### NEGATIF/25022602A-417
+
+
+--- Cell 379 (code) ---
+# Run evaluation
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25022602A-417
+
+
+--- Cell 380 (markdown) ---
+
+
+
+--- Cell 381 (markdown) ---
+###NEGATIF/25049001 A 20
+
+
+--- Cell 382 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001A-20
+
+
+--- Cell 383 (markdown) ---
+###NEGATIF/25049001B-20
+
+
+--- Cell 384 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001B-20
+
+
+--- Cell 385 (markdown) ---
+### NEGATIF/25065001B-125
+
+
+--- Cell 386 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25065001B-125
+
+
+--- Cell 387 (markdown) ---
+### NEGATIF/25066602A-153
+
+
+--- Cell 388 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25066602A-153
+
+
+--- Cell 389 (markdown) ---
+###NEGATIF/25090106A-274
+
+
+--- Cell 390 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106A-274
+
+
+--- Cell 391 (markdown) ---
+###NEGATIF/25090106B-274
+
+
+--- Cell 392 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106B-274
+
+
+--- Cell 393 (markdown) ---
+###NEGATIF/25077801B-193
+
+
+--- Cell 394 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25077801B-193
+
+
+--- Cell 395 (markdown) ---
+###NEGATIF/25078502A-230
+
+
+--- Cell 396 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230
+
+
+--- Cell 397 (markdown) ---
+###NEGATIF/25084301A-229
+
+
+--- Cell 398 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25084301A-229
+
+
+--- Cell 399 (markdown) ---
+###NEGATIF/25089101B-248
+
+
+--- Cell 400 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25089101B-248
+
+
+--- Cell 401 (markdown) ---
+Testing epoch=110
+
+
+--- Cell 402 (markdown) ---
+##Scanty
+
+
+--- Cell 403 (markdown) ---
+### /Scanty/25001201A-206
+
+
+--- Cell 404 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25001201A-206
+
+
+--- Cell 405 (markdown) ---
+###/Scanty/25014101B-355
+
+
+--- Cell 406 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014101B-355
+
+
+--- Cell 407 (markdown) ---
+###/Scanty/25014801A-367
+
+
+--- Cell 408 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014801A-367
+
+
+--- Cell 409 (markdown) ---
+###/Scanty/25007801B-285_9AFB
+
+
+--- Cell 410 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25007801B-285_9AFB
+
+
+--- Cell 411 (markdown) ---
+### /Scanty/25005101B-229_4AFB
+
+
+--- Cell 412 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25005101B-229_4AFB
+
+
+--- Cell 413 (markdown) ---
+### /Scanty/25018001B-392
+
+
+--- Cell 414 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392
+
+
+--- Cell 415 (markdown) ---
+### /Scanty/25070501A156_21AFB
+
+
+--- Cell 416 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501A156_21AFB
+
+
+--- Cell 417 (markdown) ---
+###/Scanty/25070501B156_6AFB
+
+
+--- Cell 418 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501B156_6AFB
+
+
+--- Cell 419 (markdown) ---
+###/Scanty/25070801A164_6AFB
+
+
+--- Cell 420 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164_6AFB
+
+
+--- Cell 421 (markdown) ---
+###/Scanty/25080301A201_12AFB
+
+
+--- Cell 422 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25080301A201_12AFB
+
+
+--- Cell 423 (markdown) ---
+###/Scanty/25094501A303_6AFB
+
+
+--- Cell 424 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501A303_6AFB
+
+
+--- Cell 425 (markdown) ---
+###/Scanty/25094501B303_6AFB
+
+
+--- Cell 426 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501B303_6AFB
+
+
+--- Cell 427 (markdown) ---
+##TB+1
+
+
+--- Cell 428 (markdown) ---
+### /TB+1/25001001B-204
+
+
+--- Cell 429 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25001001B-204
+
+
+--- Cell 430 (markdown) ---
+### /TB+1/25005001A-220
+
+
+--- Cell 431 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 432 (markdown) ---
+### /TB+1/25012501A-342
+
+
+--- Cell 433 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25012501A-342
+
+
+--- Cell 434 (markdown) ---
+###/TB+1/25013501A-344
+
+
+--- Cell 435 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501A-344
+
+
+--- Cell 436 (markdown) ---
+###/TB+1/25018601B-399
+
+
+--- Cell 437 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25018601B-399
+
+
+--- Cell 438 (markdown) ---
+### /TB+1/25023301A-420
+
+
+--- Cell 439 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25023301A-420
+
+
+--- Cell 440 (markdown) ---
+### /TB+1/25051901A-35
+
+
+--- Cell 441 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 442 (markdown) ---
+###/TB+1/25070602A-154
+
+
+--- Cell 443 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25070602A-154
+
+
+--- Cell 444 (markdown) ---
+###/TB+1/25080301B-201
+
+
+--- Cell 445 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 446 (markdown) ---
+###TB+1/25095601A-313
+
+
+--- Cell 447 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601A-313
+
+
+--- Cell 448 (markdown) ---
+###/TB+1/25095601B-313
+
+
+--- Cell 449 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601B-313
+
+
+--- Cell 450 (markdown) ---
+##TB2+
+
+
+--- Cell 451 (markdown) ---
+###TB+2/25001101B-205
+
+
+--- Cell 452 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25001101B-205
+
+
+--- Cell 453 (markdown) ---
+###/TB+2/25005201A-230
+
+
+--- Cell 454 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25005201A-230
+
+
+--- Cell 455 (markdown) ---
+### /TB+2/25007901A-286
+
+
+--- Cell 456 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25007901A-286
+
+
+--- Cell 457 (markdown) ---
+###/TB+2/25008001A-294
+
+
+--- Cell 458 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008001A-294
+
+
+--- Cell 459 (markdown) ---
+###TB+2/25008101B-295
+
+
+--- Cell 460 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008101B-295
+
+
+--- Cell 461 (markdown) ---
+###/TB+2/25008201A-313
+
+
+--- Cell 462 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008201A-313
+
+
+--- Cell 463 (markdown) ---
+###/TB+2/25009704A-33
+
+
+--- Cell 464 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704A-33
+
+
+--- Cell 465 (markdown) ---
+###/TB+2/25009704B-33
+
+
+--- Cell 466 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704B-33
+
+
+--- Cell 467 (markdown) ---
+###/TB+2/25012101A-331
+
+
+--- Cell 468 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25012101A-331
+
+
+--- Cell 469 (markdown) ---
+###/TB+2/25013501B-344
+
+
+--- Cell 470 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013501B-344
+
+
+--- Cell 471 (markdown) ---
+###/TB+2/25013901B-357
+
+
+--- Cell 472 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901B-357
+
+
+--- Cell 473 (markdown) ---
+###/TB+2/25017301A-371
+
+
+--- Cell 474 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25017301A-371
+
+
+--- Cell 475 (markdown) ---
+###/TB+2/25095201A-310
+
+
+--- Cell 476 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201A-310
+
+
+--- Cell 477 (markdown) ---
+###/TB+2/25095201B-310
+
+
+--- Cell 478 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201B-310
+
+
+--- Cell 479 (markdown) ---
+##TB3+
+
+
+--- Cell 480 (markdown) ---
+### TB+3/25000901A1-203
+
+
+--- Cell 481 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A1-203
+
+
+--- Cell 482 (markdown) ---
+### TB+3/25004901A1-219
+
+
+--- Cell 483 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25004901A1-219
+
+
+--- Cell 484 (markdown) ---
+###TB+3/25005401B1-240
+
+
+--- Cell 485 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25005401B1-240
+
+
+--- Cell 486 (markdown) ---
+###TB+3/25006901A1-265
+
+
+--- Cell 487 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25006901A1-265
+
+
+--- Cell 488 (markdown) ---
+###/TB+3/25008101A1-295
+
+
+--- Cell 489 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008101A1-295
+
+
+--- Cell 490 (markdown) ---
+###/TB+3/25008501A1-299
+
+
+--- Cell 491 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008501A1-299
+
+
+--- Cell 492 (markdown) ---
+### /TB+3/25009801B1-309
+
+
+--- Cell 493 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25009801B1-309
+
+
+--- Cell 494 (markdown) ---
+###/TB+3/25012101B1-331
+
+
+--- Cell 495 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25012101B1-331
+
+
+--- Cell 496 (markdown) ---
+###TB+3/25021601A1-401
+
+
+--- Cell 497 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25021601A1-401
+
+
+--- Cell 498 (markdown) ---
+###/TB+3/25023901A-423
+
+
+--- Cell 499 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25023901A-423
+
+
+--- Cell 500 (markdown) ---
+###/TB+3/25024001A-425
+
+
+--- Cell 501 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25024001A-425
+
+
+--- Cell 502 (markdown) ---
+###/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 503 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 504 (markdown) ---
+###/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 505 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 506 (markdown) ---
+###/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 507 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 508 (markdown) ---
+###/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 509 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 510 (markdown) ---
+#Testing Conf=0.16
+
+
+--- Cell 511 (markdown) ---
+##Negative
+
+
+--- Cell 512 (markdown) ---
+### NEGATIF/25012301A-356
+
+
+--- Cell 513 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 514 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 515 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 516 (markdown) ---
+### NEGATIF/25014002B-360
+
+
+--- Cell 517 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 518 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 519 (markdown) ---
+### NEGATIF/25022602A-417
+
+
+--- Cell 520 (code) ---
+# Run evaluation
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25022602A-417
+
+
+--- Cell 521 (markdown) ---
+
+
+
+--- Cell 522 (markdown) ---
+###NEGATIF/25049001 A 20
+
+
+--- Cell 523 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001A-20
+
+
+--- Cell 524 (markdown) ---
+###NEGATIF/25049001B-20
+
+
+--- Cell 525 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001B-20
+
+
+--- Cell 526 (markdown) ---
+### NEGATIF/25065001B-125
+
+
+--- Cell 527 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25065001B-125
+
+
+--- Cell 528 (markdown) ---
+### NEGATIF/25066602A-153
+
+
+--- Cell 529 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25066602A-153
+
+
+--- Cell 530 (markdown) ---
+###NEGATIF/25090106A-274
+
+
+--- Cell 531 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106A-274
+
+
+--- Cell 532 (markdown) ---
+###NEGATIF/25090106B-274
+
+
+--- Cell 533 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106B-274
+
+
+--- Cell 534 (markdown) ---
+###NEGATIF/25077801B-193
+
+
+--- Cell 535 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25077801B-193
+
+
+--- Cell 536 (markdown) ---
+###NEGATIF/25078502A-230
+
+
+--- Cell 537 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230
+
+
+--- Cell 538 (markdown) ---
+###NEGATIF/25084301A-229
+
+
+--- Cell 539 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25084301A-229
+
+
+--- Cell 540 (markdown) ---
+###NEGATIF/25089101B-248
+
+
+--- Cell 541 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25089101B-248
+
+
+--- Cell 542 (markdown) ---
+Testing epoch=110
+
+
+--- Cell 543 (markdown) ---
+##Scanty
+
+
+--- Cell 544 (markdown) ---
+### /Scanty/25001201A-206
+
+
+--- Cell 545 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25001201A-206
+
+
+--- Cell 546 (markdown) ---
+###/Scanty/25014101B-355
+
+
+--- Cell 547 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014101B-355
+
+
+--- Cell 548 (markdown) ---
+###/Scanty/25014801A-367
+
+
+--- Cell 549 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014801A-367
+
+
+--- Cell 550 (markdown) ---
+###/Scanty/25007801B-285_9AFB
+
+
+--- Cell 551 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25007801B-285_9AFB
+
+
+--- Cell 552 (markdown) ---
+### /Scanty/25005101B-229_4AFB
+
+
+--- Cell 553 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25005101B-229_4AFB
+
+
+--- Cell 554 (markdown) ---
+### /Scanty/25018001B-392
+
+
+--- Cell 555 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392
+
+
+--- Cell 556 (markdown) ---
+### /Scanty/25070501A156_21AFB
+
+
+--- Cell 557 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501A156_21AFB
+
+
+--- Cell 558 (markdown) ---
+###/Scanty/25070501B156_6AFB
+
+
+--- Cell 559 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501B156_6AFB
+
+
+--- Cell 560 (markdown) ---
+###/Scanty/25070801A164_6AFB
+
+
+--- Cell 561 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164_6AFB
+
+
+--- Cell 562 (markdown) ---
+###/Scanty/25080301A201_12AFB
+
+
+--- Cell 563 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25080301A201_12AFB
+
+
+--- Cell 564 (markdown) ---
+###/Scanty/25094501A303_6AFB
+
+
+--- Cell 565 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501A303_6AFB
+
+
+--- Cell 566 (markdown) ---
+###/Scanty/25094501B303_6AFB
+
+
+--- Cell 567 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501B303_6AFB
+
+
+--- Cell 568 (markdown) ---
+##TB+1
+
+
+--- Cell 569 (markdown) ---
+### /TB+1/25001001B-204
+
+
+--- Cell 570 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25001001B-204
+
+
+--- Cell 571 (markdown) ---
+### /TB+1/25005001A-220
+
+
+--- Cell 572 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 573 (markdown) ---
+### /TB+1/25012501A-342
+
+
+--- Cell 574 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25012501A-342
+
+
+--- Cell 575 (markdown) ---
+###/TB+1/25013501A-344
+
+
+--- Cell 576 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501A-344
+
+
+--- Cell 577 (markdown) ---
+###/TB+1/25018601B-399
+
+
+--- Cell 578 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25018601B-399
+
+
+--- Cell 579 (markdown) ---
+### /TB+1/25023301A-420
+
+
+--- Cell 580 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25023301A-420
+
+
+--- Cell 581 (markdown) ---
+### /TB+1/25051901A-35
+
+
+--- Cell 582 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 583 (markdown) ---
+###/TB+1/25070602A-154
+
+
+--- Cell 584 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25070602A-154
+
+
+--- Cell 585 (markdown) ---
+###/TB+1/25080301B-201
+
+
+--- Cell 586 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 587 (markdown) ---
+###TB+1/25095601A-313
+
+
+--- Cell 588 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601A-313
+
+
+--- Cell 589 (markdown) ---
+###/TB+1/25095601B-313
+
+
+--- Cell 590 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.16 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601B-313
+
+
+--- Cell 591 (markdown) ---
+#Testing Conf=0.18
+
+
+--- Cell 592 (markdown) ---
+##Negative
+
+
+--- Cell 593 (markdown) ---
+### NEGATIF/25012301A-356
+run di awal, jd folder cropnya sudah kehapus
+
+
+--- Cell 594 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 595 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 596 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 597 (markdown) ---
+### NEGATIF/25014002B-360
+
+
+--- Cell 598 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 599 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 600 (markdown) ---
+### NEGATIF/25022602A-417
+
+
+--- Cell 601 (code) ---
+# Run evaluation
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25022602A-417
+
+
+--- Cell 602 (markdown) ---
+
+
+
+--- Cell 603 (markdown) ---
+###NEGATIF/25049001 A 20
+
+
+--- Cell 604 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001A-20
+
+
+--- Cell 605 (markdown) ---
+###NEGATIF/25049001B-20
+
+
+--- Cell 606 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001B-20
+
+
+--- Cell 607 (markdown) ---
+### NEGATIF/25065001B-125
+
+
+--- Cell 608 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25065001B-125
+
+
+--- Cell 609 (markdown) ---
+### NEGATIF/25066602A-153
+
+
+--- Cell 610 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25066602A-153
+
+
+--- Cell 611 (markdown) ---
+###NEGATIF/25090106A-274
+
+
+--- Cell 612 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106A-274
+
+
+--- Cell 613 (markdown) ---
+###NEGATIF/25090106B-274
+
+
+--- Cell 614 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106B-274
+
+
+--- Cell 615 (markdown) ---
+###NEGATIF/25077801B-193
+
+
+--- Cell 616 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25077801B-193
+
+
+--- Cell 617 (markdown) ---
+###NEGATIF/25078502A-230
+
+
+--- Cell 618 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230
+
+
+--- Cell 619 (markdown) ---
+###NEGATIF/25084301A-229
+
+
+--- Cell 620 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25084301A-229
+
+
+--- Cell 621 (markdown) ---
+###NEGATIF/25089101B-248
+
+
+--- Cell 622 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25089101B-248
+
+
+--- Cell 623 (markdown) ---
+Testing epoch=110
+
+
+--- Cell 624 (markdown) ---
+##Scanty
+
+
+--- Cell 625 (markdown) ---
+### /Scanty/25001201A-206
+
+
+--- Cell 626 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25001201A-206
+
+
+--- Cell 627 (markdown) ---
+###/Scanty/25014101B-355
+
+
+--- Cell 628 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014101B-355
+
+
+--- Cell 629 (markdown) ---
+###/Scanty/25014801A-367
+
+
+--- Cell 630 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014801A-367
+
+
+--- Cell 631 (markdown) ---
+###/Scanty/25007801B-285_9AFB
+
+
+--- Cell 632 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25007801B-285_9AFB
+
+
+--- Cell 633 (markdown) ---
+### /Scanty/25005101B-229_4AFB
+
+
+--- Cell 634 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25005101B-229_4AFB
+
+
+--- Cell 635 (markdown) ---
+### /Scanty/25018001B-392
+
+
+--- Cell 636 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392
+
+
+--- Cell 637 (markdown) ---
+### /Scanty/25070501A156_21AFB
+
+
+--- Cell 638 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501A156_21AFB
+
+
+--- Cell 639 (markdown) ---
+###/Scanty/25070501B156_6AFB
+
+
+--- Cell 640 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501B156_6AFB
+
+
+--- Cell 641 (markdown) ---
+###/Scanty/25070801A164_6AFB
+
+
+--- Cell 642 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164_6AFB
+
+
+--- Cell 643 (markdown) ---
+###/Scanty/25080301A201_12AFB
+
+
+--- Cell 644 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25080301A201_12AFB
+
+
+--- Cell 645 (markdown) ---
+###/Scanty/25094501A303_6AFB
+
+
+--- Cell 646 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501A303_6AFB
+
+
+--- Cell 647 (markdown) ---
+###/Scanty/25094501B303_6AFB
+
+
+--- Cell 648 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501B303_6AFB
+
+
+--- Cell 649 (markdown) ---
+##TB+1
+
+
+--- Cell 650 (markdown) ---
+### /TB+1/25001001B-204
+
+
+--- Cell 651 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25001001B-204
+
+
+--- Cell 652 (markdown) ---
+### /TB+1/25005001A-220
+
+
+--- Cell 653 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 654 (markdown) ---
+### /TB+1/25012501A-342
+
+
+--- Cell 655 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25012501A-342
+
+
+--- Cell 656 (markdown) ---
+###/TB+1/25013501A-344
+
+
+--- Cell 657 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501A-344
+
+
+--- Cell 658 (markdown) ---
+###/TB+1/25018601B-399
+
+
+--- Cell 659 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25018601B-399
+
+
+--- Cell 660 (markdown) ---
+### /TB+1/25023301A-420
+
+
+--- Cell 661 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25023301A-420
+
+
+--- Cell 662 (markdown) ---
+### /TB+1/25051901A-35
+
+
+--- Cell 663 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 664 (markdown) ---
+###/TB+1/25070602A-154
+
+
+--- Cell 665 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25070602A-154
+
+
+--- Cell 666 (markdown) ---
+###/TB+1/25080301B-201
+
+
+--- Cell 667 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 668 (markdown) ---
+###TB+1/25095601A-313
+
+
+--- Cell 669 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601A-313
+
+
+--- Cell 670 (markdown) ---
+###/TB+1/25095601B-313
+
+
+--- Cell 671 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601B-313
+
+
+--- Cell 672 (markdown) ---
+##TB2+
+
+
+--- Cell 673 (markdown) ---
+###TB+2/25001101B-205
+
+
+--- Cell 674 (code) ---
+# Run evaluatio
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25001101B-205
+
+
+--- Cell 675 (markdown) ---
+###/TB+2/25005201A-230
+
+
+--- Cell 676 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25005201A-230
+
+
+--- Cell 677 (markdown) ---
+### /TB+2/25007901A-286
+
+
+--- Cell 678 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25007901A-286
+
+
+--- Cell 679 (markdown) ---
+###/TB+2/25008001A-294
+
+
+--- Cell 680 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008001A-294
+
+
+--- Cell 681 (markdown) ---
+###TB+2/25008101B-295
+
+
+--- Cell 682 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008101B-295
+
+
+--- Cell 683 (markdown) ---
+###/TB+2/25008201A-313
+
+
+--- Cell 684 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008201A-313
+
+
+--- Cell 685 (markdown) ---
+###/TB+2/25009704A-33
+
+
+--- Cell 686 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704A-33
+
+
+--- Cell 687 (markdown) ---
+###/TB+2/25009704B-33
+
+
+--- Cell 688 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704B-33
+
+
+--- Cell 689 (markdown) ---
+###/TB+2/25012101A-331
+
+
+--- Cell 690 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25012101A-331
+
+
+--- Cell 691 (markdown) ---
+###/TB+2/25013501B-344
+
+
+--- Cell 692 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013501B-344
+
+
+--- Cell 693 (markdown) ---
+###/TB+2/25013901B-357
+
+
+--- Cell 694 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901B-357
+
+
+--- Cell 695 (markdown) ---
+###/TB+2/25017301A-371
+
+
+--- Cell 696 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25017301A-371
+
+
+--- Cell 697 (markdown) ---
+###/TB+2/25095201A-310
+
+
+--- Cell 698 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201A-310
+
+
+--- Cell 699 (markdown) ---
+###/TB+2/25095201B-310
+
+
+--- Cell 700 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.18  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201B-310
+
+
+--- Cell 701 (markdown) ---
+##TB3+
+
+
+--- Cell 702 (markdown) ---
+### TB+3/25000901A1-203
+
+
+--- Cell 703 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A1-203
+
+
+--- Cell 704 (markdown) ---
+### TB+3/25004901A1-219
+
+
+--- Cell 705 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25004901A1-219
+
+
+--- Cell 706 (markdown) ---
+###TB+3/25005401B1-240
+
+
+--- Cell 707 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25005401B1-240
+
+
+--- Cell 708 (markdown) ---
+###TB+3/25006901A1-265
+
+
+--- Cell 709 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25006901A1-265
+
+
+--- Cell 710 (markdown) ---
+###/TB+3/25008101A1-295
+
+
+--- Cell 711 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008101A1-295
+
+
+--- Cell 712 (markdown) ---
+###/TB+3/25008501A1-299
+
+
+--- Cell 713 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008501A1-299
+
+
+--- Cell 714 (markdown) ---
+### /TB+3/25009801B1-309
+
+
+--- Cell 715 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25009801B1-309
+
+
+--- Cell 716 (markdown) ---
+###/TB+3/25012101B1-331
+
+
+--- Cell 717 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25012101B1-331
+
+
+--- Cell 718 (markdown) ---
+###TB+3/25021601A1-401
+
+
+--- Cell 719 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25021601A1-401
+
+
+--- Cell 720 (markdown) ---
+###/TB+3/25023901A-423
+
+
+--- Cell 721 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25023901A-423
+
+
+--- Cell 722 (markdown) ---
+###/TB+3/25024001A-425
+
+
+--- Cell 723 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25024001A-425
+
+
+--- Cell 724 (markdown) ---
+###/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 725 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 726 (markdown) ---
+###/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 727 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 728 (markdown) ---
+###/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 729 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 730 (markdown) ---
+###/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 731 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 732 (markdown) ---
+#Testing Conf=0.17
+
+
+--- Cell 733 (markdown) ---
+
+
+
+--- Cell 734 (markdown) ---
+##SampleData
+
+
+--- Cell 735 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/sampledata/oldA230
+
+
+--- Cell 736 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/OLD_25008201A-313
+
+
+--- Cell 737 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/OLD_25095201A-310
+
+
+--- Cell 738 (markdown) ---
+Agustus
+
+
+--- Cell 739 (markdown) ---
+##Negative
+
+
+--- Cell 740 (markdown) ---
+### NEGATIF/25012301A-356
+
+
+--- Cell 741 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/NegNewAdd/neg5_9_252img
+
+
+--- Cell 742 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/NegNewAdd/oriB303
+
+
+--- Cell 743 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 744 (code) ---
+import glob
+removingfiles = glob.glob('/content/gdrive/MyDrive/37_Y7/yolov7/crop*.jpg')
+
+for i in removingfiles:
+  os.remove(i)
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.15 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25012301A-356
+
+
+--- Cell 745 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/37_Y7/yolov7/crop"
+initial_count = 0
+ARTEFACT=0
+BLUEAFB=0
+FUNGI=0
+REDAFB=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+  #labels = ['ARTEFACT','BLUEAFB','FUNGI','REDAFB']
+  if output[0][0] > output[0][1]:
+    #print("ARTEFACT")
+    ARTEFACT += 1
+  elif output[0][1] > output[0][2]:
+    BLUEAFB += 1
+    #print('BLUEAFB')
+  elif output[0][2] > output[0][3]:
+    FUNGI += 1
+    #print('FUNGI')
+  else:
+    REDAFB += 1
+    #print('BLUEAFB')
+
+  initial_count += 1
+
+print("ARTEFACT:",ARTEFACT, 'image(s)')
+print("BLUEAFB :",BLUEAFB, 'image(s)')
+print("FUNGI   :",FUNGI, 'image(s)')
+print("REDAFB  :",REDAFB, 'image(s)')
+
+#2ndClassification  of OBJECTS
+'''
+if(ARTEFACT>BLUEAFB) and (ARTEFACT>FUNGI) and (ARTEFACT>REDAFB):
+  Object=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (BLUEAFB>BLUEAFB) and (BLUEAFB>FUNGI) and (BLUEAFB>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+elif (FUNGI>BLUEAFB) and (FUNGI>Over) and (FUNGI>REDAFB):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+'''
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+#print('\033[1m' +ZNStain)
+
+
+--- Cell 746 (markdown) ---
+### NEGATIF/25014002B-360
+
+
+--- Cell 747 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 748 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.2 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25014002B-360
+
+
+--- Cell 749 (markdown) ---
+### NEGATIF/25022602A-417
+
+
+--- Cell 750 (code) ---
+# Run evaluation
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25022602A-417
+
+
+--- Cell 751 (markdown) ---
+Positive di old A417
+
+
+--- Cell 752 (code) ---
+# Run evaluation
+
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25022602A-417
+
+
+--- Cell 753 (markdown) ---
+
+
+
+--- Cell 754 (markdown) ---
+###NEGATIF/25090106A-274
+
+
+--- Cell 755 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106A-274
+
+
+--- Cell 756 (markdown) ---
+###NEGATIF/25089101B-248
+
+
+--- Cell 757 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25089101B-248
+
+
+--- Cell 758 (markdown) ---
+Testing epoch=110
+
+
+--- Cell 759 (markdown) ---
+###NEGATIF/25084301A-229
+
+
+--- Cell 760 (code) ---
+# Run evaluation-----------------------------------37-800epoch
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-37-800epoch-noresize/weights/best.pt --conf 0.43 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25084301A-229
+
+
+--- Cell 761 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25084301A-229
+
+
+--- Cell 762 (markdown) ---
+###NEGATIF/25078502A-230
+
+
+--- Cell 763 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230
+
+
+--- Cell 764 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230/Neg2306Sept
+
+
+--- Cell 765 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25078502A-230
+
+
+--- Cell 766 (markdown) ---
+###NEGATIF/25077801B-193
+
+
+--- Cell 767 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25077801B-193
+
+
+--- Cell 768 (markdown) ---
+### NEGATIF/25066602A-153
+
+
+--- Cell 769 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25066602A-153
+
+
+--- Cell 770 (markdown) ---
+### NEGATIF/25065001B-125
+
+
+--- Cell 771 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25065001B-125
+
+
+--- Cell 772 (markdown) ---
+###NEGATIF/25049001B-20
+
+
+--- Cell 773 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001B-20
+
+
+--- Cell 774 (markdown) ---
+###NEGATIF/25049001 A 20
+
+
+--- Cell 775 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/OLD_25049001B-20positive
+
+
+--- Cell 776 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25049001A-20
+
+
+--- Cell 777 (markdown) ---
+###NEGATIF/25090106B-274
+
+
+--- Cell 778 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/NEGATIF/25090106B-274
+
+
+--- Cell 779 (markdown) ---
+##Scanty
+
+
+--- Cell 780 (markdown) ---
+###/Scanty/25014101B-355
+
+
+--- Cell 781 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014101B-355
+
+
+--- Cell 782 (markdown) ---
+### /Scanty/25018001B-392
+
+
+--- Cell 783 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392
+
+
+--- Cell 784 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392/12April
+
+
+--- Cell 785 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392/1juni
+
+
+--- Cell 786 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392/22Maret
+
+
+--- Cell 787 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392/7Maret
+
+
+--- Cell 788 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392/9April
+
+
+--- Cell 789 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25018001B-392
+
+
+--- Cell 790 (markdown) ---
+###/Scanty/25014801A-367
+
+
+--- Cell 791 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014801A-367
+
+
+--- Cell 792 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/old_25014801A-367_21Maret
+
+
+--- Cell 793 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25014801A-367
+
+
+--- Cell 794 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/old_25014801A-367
+
+
+--- Cell 795 (markdown) ---
+### /Scanty/25001201A-206
+
+
+--- Cell 796 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25001201A-206
+
+
+--- Cell 797 (code) ---
+
+
+
+--- Cell 798 (markdown) ---
+### /Scanty/25005101B-229_4AFB
+
+
+--- Cell 799 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25005101B-229_4AFB
+
+
+--- Cell 800 (markdown) ---
+###/Scanty/25007801B-285_9AFB
+
+
+--- Cell 801 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25007801B-285_9AFB
+
+
+--- Cell 802 (markdown) ---
+### /Scanty/25070501A156_21AFB
+
+
+--- Cell 803 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501A156_21AFB
+
+
+--- Cell 804 (markdown) ---
+###/Scanty/25070501B156_6AFB
+
+
+--- Cell 805 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/Old_OriNeg_B156_28Agustus
+
+
+--- Cell 806 (code) ---
+
+
+
+--- Cell 807 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501B156_6AFB
+
+
+--- Cell 808 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070501B156_6AFB
+
+
+--- Cell 809 (markdown) ---
+###/Scanty/25070801A164_6AFB
+
+
+--- Cell 810 (code) ---
+# Run evaluation-----------------------------------37-800epoch
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-37-800epoch-noresize/weights/best.pt --conf 0.43 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164
+
+
+--- Cell 811 (code) ---
+# Run evaluation-----------------------------------37-800epoch
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-37-800epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164_6AFB
+
+
+--- Cell 812 (code) ---
+# Run evaluation-----------------------37-110epoch
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25070801A164_6AFB
+
+
+--- Cell 813 (markdown) ---
+###/Scanty/25080301A201_12AFB
+
+
+--- Cell 814 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25080301A201_12AFB
+
+
+--- Cell 815 (markdown) ---
+###/Scanty/25094501A303_6AFB
+
+
+--- Cell 816 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501A303_6AFB
+
+
+--- Cell 817 (markdown) ---
+###/Scanty/25094501B303_6AFB
+
+
+--- Cell 818 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/Scanty/25094501B303_6AFB
+
+
+--- Cell 819 (markdown) ---
+##TB+1
+
+
+--- Cell 820 (markdown) ---
+### /TB+1/25001001B-204
+
+
+--- Cell 821 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25001001B-204
+
+
+--- Cell 822 (markdown) ---
+### /TB+1/25005001A-220
+
+
+--- Cell 823 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25005001A-220
+
+
+--- Cell 824 (code) ---
+
+
+
+--- Cell 825 (markdown) ---
+### /TB+1/25012501A-342
+
+
+--- Cell 826 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25012501A-342
+
+
+--- Cell 827 (markdown) ---
+###/TB+1/25013501A-344
+
+
+--- Cell 828 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501A-344
+
+
+--- Cell 829 (markdown) ---
+###/TB+1/25013501B-344
+
+
+--- Cell 830 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25013501B-344
+
+
+--- Cell 831 (markdown) ---
+###/TB+1/25018601B-399
+
+
+--- Cell 832 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25018601B-399
+
+
+--- Cell 833 (markdown) ---
+### /TB+1/25023301A-420
+
+
+--- Cell 834 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25023301A-420
+
+
+--- Cell 835 (markdown) ---
+### /TB+1/25051901A-35
+
+
+--- Cell 836 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25051901A-35
+
+
+--- Cell 837 (markdown) ---
+###/TB+1/25070602A-154
+
+
+--- Cell 838 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25070602A-154
+
+
+--- Cell 839 (markdown) ---
+###/TB+1/25080301B-201
+
+
+--- Cell 840 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 841 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25080301B-201
+
+
+--- Cell 842 (markdown) ---
+###TB+1/25095601A-313
+
+
+--- Cell 843 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601A-313
+
+
+--- Cell 844 (markdown) ---
+###/TB+1/25095601B-313
+
+
+--- Cell 845 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+1/25095601B-313
+
+
+--- Cell 846 (markdown) ---
+##TB2+
+
+
+--- Cell 847 (markdown) ---
+###TB+2/25001101B-205
+
+
+--- Cell 848 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25001101B-205
+
+
+--- Cell 849 (markdown) ---
+###/TB+2/25005201A-230
+
+
+--- Cell 850 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25005201A-230
+
+
+--- Cell 851 (markdown) ---
+### /TB+2/25007901A-286
+
+
+--- Cell 852 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25007901A-286
+
+
+--- Cell 853 (markdown) ---
+###/TB+2/25008001A-294
+
+
+--- Cell 854 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008001A-294
+
+
+--- Cell 855 (markdown) ---
+###TB+2/25008101B-295
+
+
+--- Cell 856 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/sampledata/TB1+_25023201A415
+
+
+--- Cell 857 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008101B-295
+
+
+--- Cell 858 (markdown) ---
+###/TB+2/25008201A-313
+
+
+--- Cell 859 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008201A-313
+
+
+--- Cell 860 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25008201A-313
+
+
+--- Cell 861 (markdown) ---
+###/TB+2/25009704A-33
+
+
+--- Cell 862 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704A-33
+
+
+--- Cell 863 (markdown) ---
+###/TB+2/25009704B-33
+
+
+--- Cell 864 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25009704B-33
+
+
+--- Cell 865 (markdown) ---
+###/TB+2/25012101A-331
+
+
+--- Cell 866 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25012101A-331
+
+
+--- Cell 867 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25012101A-331
+
+
+--- Cell 868 (markdown) ---
+###/TB+2/25013901B-357
+
+
+--- Cell 869 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901B-357
+
+
+--- Cell 870 (markdown) ---
+###TB+2/25013901A-357
+
+
+--- Cell 871 (code) ---
+# Run evaluation-----------------------------------37-800epoch
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-37-800epoch-noresize/weights/best.pt --conf 0.43 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901A-357
+
+
+--- Cell 872 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901A-357
+
+
+--- Cell 873 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25013901A-357
+
+
+--- Cell 874 (markdown) ---
+###/TB+2/25017301A-371
+
+
+--- Cell 875 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25017301A-371
+
+
+--- Cell 876 (markdown) ---
+###/TB+2/25095201A-310
+
+
+--- Cell 877 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201A-310
+
+
+--- Cell 878 (markdown) ---
+###/TB+2/25095201B-310
+
+
+--- Cell 879 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17  --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+2/25095201B-310
+
+
+--- Cell 880 (markdown) ---
+##TB3+
+
+
+--- Cell 881 (markdown) ---
+### TB+3/25000901A1-203
+
+
+--- Cell 882 (code) ---
+# Run evaluation-----------------------------------37-800epoch
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-37-800epoch-noresize/weights/best.pt --conf 0.43 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A1-203
+
+
+--- Cell 883 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25000901A1-203
+
+
+--- Cell 884 (markdown) ---
+### TB+3/25004901A1-219
+
+
+--- Cell 885 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25004901A1-219
+
+
+--- Cell 886 (markdown) ---
+###TB+3/25005401B1-240
+
+
+--- Cell 887 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25005401B1-240
+
+
+--- Cell 888 (markdown) ---
+###TB+3/25006901A1-265
+
+
+--- Cell 889 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25006901A1-265
+
+
+--- Cell 890 (markdown) ---
+###/TB+3/25008101A1-295
+
+
+--- Cell 891 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008101A1-295
+
+
+--- Cell 892 (markdown) ---
+###/TB+3/25008501A1-299
+
+
+--- Cell 893 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25008501A1-299
+
+
+--- Cell 894 (markdown) ---
+### /TB+3/25009801B1-309
+
+
+--- Cell 895 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25009801B1-309
+
+
+--- Cell 896 (markdown) ---
+###/TB+3/25012101B1-331
+
+
+--- Cell 897 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25012101B1-331
+
+
+--- Cell 898 (markdown) ---
+###TB+3/25021601A1-401
+
+
+--- Cell 899 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25021601A1-401
+
+
+--- Cell 900 (markdown) ---
+###/TB+3/25023901A-423
+
+
+--- Cell 901 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25023901A-423
+
+
+--- Cell 902 (markdown) ---
+###/TB+3/25024001A-425
+
+
+--- Cell 903 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/25024001A-425
+
+
+--- Cell 904 (markdown) ---
+###/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 905 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25080801B-209
+
+
+--- Cell 906 (markdown) ---
+###/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 907 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25066601B-131
+
+
+--- Cell 908 (markdown) ---
+###/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 909 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.1 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901B-74
+
+
+--- Cell 910 (markdown) ---
+###/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 911 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/25050901A-74
+
+
+--- Cell 912 (markdown) ---
+###OLD_25050901B-74_1
+
+
+--- Cell 913 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/OLD_25050901B-74_1
+
+
+--- Cell 914 (markdown) ---
+###OLD_25050901B-74_2
+
+
+--- Cell 915 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/OLD_25050901B-74
+
+
+--- Cell 916 (markdown) ---
+###OLD_25050901A-74_1
+
+
+--- Cell 917 (code) ---
+# Run evaluation
+!python detect.py --weights /content/gdrive/MyDrive/37_Y7/yolov7/runs/train/Yolov7w6-371-110epoch-noresize/weights/best.pt --conf 0.17 --source /content/gdrive/MyDrive/MIDBTBI/POSITIF/TB+3/BlindTB3/OLD_25050901A-74_1
+
+
+--- Cell 918 (markdown) ---
+#ZN Filtering
+
+
+--- Cell 919 (code) ---
+#-----------------FOLDER INFORMATION----------------
+import os
+from keras.preprocessing import image
+# getting & setting (chapter-4)
+#Import the necessary packages
+from __future__ import print_function
+import argparse
+import cv2
+# Import the necessary packages
+import numpy as np
+import matplotlib.pyplot as plt
+import cv2 as cv
+from matplotlib import pyplot as plt
+from skimage import data, io
+from skimage.util import img_as_ubyte
+from PIL import Image
+
+def key_func(x):
+  return os.path.split(x)[-1]
+
+
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A156" #10imgs
+#dir ="/content/drive/MyDrive/MIDBTBI/Trial2/A164" #2imgs
+dir = "/content/gdrive/MyDrive/MIDBTBI/DatasetFiltered/B392"
+initial_count = 0
+Good=0
+Less=0
+Over=0
+
+folderPath = os.path.join(dir)
+for path in sorted(os.listdir(dir)):
+  img =io.imread(os.path.join(dir, path))
+  ori =io.imread(os.path.join(dir, path))
+  img= cv2.resize(img, (64, 64))
+  img = np.asarray(img)
+  #plt.imshow(img),plt.title("Predicted Result"), plt.axis('off')
+  img = np.expand_dims(img, axis=0)
+  from keras.models import load_model
+  saved_model = load_model(r"/content/gdrive/MyDrive/DLStage2_50_10.h5")
+
+  output = saved_model.predict(img)
+
+  if output[0][0] > output[0][1]:
+    print(os.path.basename(path),": Good Staining")
+    Good += 1
+  elif output[0][1] > output[0][2]:
+    Less += 1
+    print(os.path.basename(path),": Less Staining")
+    #print('LessStaining')
+  else:
+    Over += 1
+    print(os.path.basename(path),": Over Staining")
+    #print('OverStaining')
+
+  initial_count += 1
+
+print("Good Staining:",Good, 'image(s)')
+print("Less Staining:",Less, 'image(s)')
+print("Over Staining:",Over, 'image(s)')
+#Classification Quality of ZN Staining
+
+if(Good>Less) and (Good>Over):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTGREEN_EX+ " Good Staining"
+elif (Less>Good) and (Less>Over):
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Less Staining"
+else:
+  ZNStain=Fore.BLACK+"ZN Quality        :"+Fore.LIGHTRED_EX+ " Over Staining"
+
+'''
+  if os.path.isfile(os.path.join(dir, path)):
+    plt.figure(num=None, figsize=(16,16))
+    plt.subplot(1,2,1), plt.title(os.path.basename(path)), plt.imshow(ori), plt.axis('off')
+    #plt.subplot(1,2,2), plt.title("Predicted Result"), plt.imshow(img), plt.axis('off')
+    # show the output image
+'''
+print(" ")
+print("---------------------------------")
+print('\033[1m' +Fore.BLACK+"Path ID           :",os.path.basename(dir))
+print('\033[1m' +Fore.BLACK+"Number of Datasets:",initial_count)
+
+#print('\033[1m' +"Quality of Ziehl-Neelsen Staining:")
+print('\033[1m' +ZNStain)
+
+
+--- Cell 920 (markdown) ---
+# 5.1.2 Display Inference on Folder of Test Images
+
+**Note** From the above output display copy the full path of folder where test images are stored
+
+
+--- Cell 921 (code) ---
+import os
+from skimage import data, io
+import matplotlib.pyplot as plt
+dir='/content/gdrive/MyDrive/yolov7/runs/detect/exp3'
+for path in os.listdir(dir):
+        image =io.imread(os.path.join(dir, path))
+        plt.figure(figsize=(16, 10))
+        plt.subplot(1, 2, 1), plt.title(os.path.basename(path)), plt.imshow(image), plt.axis('off')
+
+
+--- Cell 922 (code) ---
+from skimage import data, io
+import matplotlib.pyplot as plt
+dir='/content/gdrive/MyDrive/yolov7/runs/detect/exp3'
+for path in os.listdir(dir):
+        image =io.imread(os.path.join(dir, path))
+        plt.figure(figsize=(16, 10))
+        plt.subplot(1, 2, 1), plt.title(os.path.basename(path)), plt.imshow(image), plt.axis('off')
+
+
+--- Cell 923 (code) ---
+#display inference on ALL test images SCA
+
+import glob
+from IPython.display import Image, display
+
+for imageName in glob.glob('/content/yolov5/runs/detect/exp/*.JPG'): #assuming JPG
+    display(Image(filename=imageName))
+    print("\n")
+
+
+--- Cell 924 (code) ---
+#display inference on ALL test images
+
+import glob
+from IPython.display import Image, display
+
+i = 0
+limit = 10000 # max images to print
+for imageName in glob.glob('/content/gdrive/MyDrive/yolov7/runs/detect/exp2/*.jpg'):
+    #Assuming JPG
+    if i < limit:
+      display(Image(filename=imageName))
+      print("\n")
+    i = i + 1
+
+display(Image("/content/gdrive/MyDrive/yolov7/runs/detect/exp3/52_jpg.rf.c3931652d0d6e62034543e92ec110c0b.jpg", width=400, height=400))
+

@@ -11,3 +11,13 @@ wheels/
 
 # Agent AI
 .agent
+
+# Data and Models
+datasets/
+models/
+projects_output/
+output_split/
+traced_model.pt
+
+# Logs
+*.log

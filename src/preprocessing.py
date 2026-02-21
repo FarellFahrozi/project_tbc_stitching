@@ -1,323 +1,195 @@
 """
-Image preprocessing for microscopy tile images.
-
-Implements flat-field correction, CLAHE contrast enhancement, and
-white-balance normalization specifically designed for Ziehl-Neelsen
-(ZN) stained sputum microscopy images.
-
-Theory
-------
-- **Flat-field correction** removes vignetting (dark edges) caused by
-  microscope optics. We estimate the illumination profile by Gaussian
-  blurring a stack-averaged image, then divide each tile by this profile.
-  Reference: Preibisch et al., "Globally optimal stitching of tiled 3D
-  microscopic image acquisitions", Bioinformatics 2009.
-
-- **CLAHE** (Contrast Limited Adaptive Histogram Equalization) enhances
-  local contrast without amplifying noise — critical for improving
-  feature detection in low-contrast microscopy regions.
-
-- **White balance** via the gray-world assumption normalizes per-channel
-  means, ensuring consistent ZN stain rendering (red AFB on blue bg)
-  across all tiles regardless of lamp intensity drift.
+Preprocessing module: image loading, CLAHE enhancement, exposure normalization,
+and auto grid detection from file naming conventions.
 """
+
+import logging
+import re
+from pathlib import Path
+from typing import Optional
 
 import cv2
 import numpy as np
 
-from .logger import get_logger
+from .utils import compute_grid_dimensions
 
-log = get_logger("preprocess")
-
-
-def load_images(
-    image_paths: list,
-    resize_factor: float = 1.0,
-) -> list[np.ndarray]:
-    """Load images from paths, optionally resizing.
-
-    Parameters
-    ----------
-    image_paths : list of Path
-        Sorted list of image file paths.
-    resize_factor : float
-        Scale factor (0.0–1.0). 1.0 = original size.
-
-    Returns
-    -------
-    list of np.ndarray
-        BGR images loaded in memory.
-    """
-    images = []
-    target_shape = None  # Will be set from the first image
-
-    for i, path in enumerate(image_paths):
-        img = cv2.imread(str(path), cv2.IMREAD_COLOR)
-        if img is None:
-            log.warning("Failed to load image: %s — skipping", path.name)
-            continue
-
-        # Normalize orientation: rotate portrait images to landscape
-        h, w = img.shape[:2]
-        if h > w:
-            img = cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)
-            log.debug("Rotated portrait→landscape: %s", path.name)
-
-        if 0 < resize_factor < 1.0:
-            h, w = img.shape[:2]
-            new_w = int(w * resize_factor)
-            new_h = int(h * resize_factor)
-            img = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
-
-        # Ensure all images are the same size (resize to first image dims)
-        if target_shape is None:
-            target_shape = img.shape[:2]
-        elif img.shape[:2] != target_shape:
-            img = cv2.resize(img, (target_shape[1], target_shape[0]),
-                             interpolation=cv2.INTER_AREA)
-            log.debug("Resized to match target: %s", path.name)
-
-        images.append(img)
-
-        if (i + 1) % 50 == 0 or (i + 1) == len(image_paths):
-            log.info(
-                "Loaded %d / %d images (%.1f%%)",
-                i + 1, len(image_paths), (i + 1) / len(image_paths) * 100,
-            )
-
-    log.info("Total images loaded: %d (resize=%.2f)", len(images), resize_factor)
-    return images
-
-
-def estimate_flat_field(images: list[np.ndarray], sigma: int = 0) -> np.ndarray:
-    """Estimate illumination profile from an image stack.
-
-    Uses the mean of all tiles followed by heavy Gaussian blur to
-    approximate the flat-field (vignetting) pattern. The sigma is
-    auto-calculated if 0.
-
-    Parameters
-    ----------
-    images : list of np.ndarray
-        All tile images (same dimensions).
-    sigma : int
-        Gaussian blur sigma. If 0, auto-set to max(h, w) // 3.
-
-    Returns
-    -------
-    np.ndarray
-        Float32 flat-field profile normalized to [0, 1].
-    """
-    log.info("Estimating flat-field from %d images...", len(images))
-
-    # Stack-average: use incremental mean to save memory
-    h, w = images[0].shape[:2]
-    accumulator = np.zeros((h, w, 3), dtype=np.float64)
-    count = 0
-
-    for img in images:
-        if img.shape[:2] == (h, w):
-            accumulator += img.astype(np.float64)
-            count += 1
-
-    if count == 0:
-        log.warning("No images with matching dimensions — returning uniform field")
-        return np.ones((h, w, 3), dtype=np.float32)
-
-    mean_img = (accumulator / count).astype(np.float32)
-
-    # Heavy Gaussian blur to extract low-frequency illumination
-    if sigma == 0:
-        sigma = max(h, w) // 3
-        if sigma % 2 == 0:
-            sigma += 1
-
-    ksize = (sigma, sigma)
-    flat_field = cv2.GaussianBlur(mean_img, ksize, 0)
-
-    # Normalize to [0, 1] range
-    ff_max = flat_field.max()
-    if ff_max > 0:
-        flat_field /= ff_max
-
-    # Prevent division by zero
-    flat_field = np.clip(flat_field, 0.01, 1.0)
-
-    log.info("Flat-field estimated (sigma=%d, shape=%s)", sigma, flat_field.shape)
-    return flat_field
-
-
-def apply_flat_field_correction(
-    images: list[np.ndarray],
-    flat_field: np.ndarray,
-) -> list[np.ndarray]:
-    """Apply flat-field correction to each tile.
-
-    Formula: corrected = (raw / flat_field) * mean_flat_field_intensity
-    This removes vignetting while preserving global brightness.
-
-    Parameters
-    ----------
-    images : list of np.ndarray
-        Input tile images.
-    flat_field : np.ndarray
-        Float32 flat-field profile.
-
-    Returns
-    -------
-    list of np.ndarray
-        Corrected images (uint8).
-    """
-    log.info("Applying flat-field correction to %d tiles...", len(images))
-    mean_intensity = flat_field.mean()
-    corrected = []
-
-    ff_h, ff_w = flat_field.shape[:2]
-
-    for img in images:
-        img_f = img.astype(np.float32)
-        ih, iw = img_f.shape[:2]
-
-        # Resize flat field if image dimensions don't match
-        if (ih, iw) != (ff_h, ff_w):
-            ff_resized = cv2.resize(flat_field, (iw, ih))
-        else:
-            ff_resized = flat_field
-
-        result = (img_f / ff_resized) * mean_intensity
-        result = np.clip(result, 0, 255).astype(np.uint8)
-        corrected.append(result)
-
-    log.info("Flat-field correction complete")
-    return corrected
+logger = logging.getLogger(__name__)
 
 
 def apply_clahe(
-    images: list[np.ndarray],
+    img: np.ndarray,
     clip_limit: float = 2.0,
-    tile_grid_size: int = 8,
-) -> list[np.ndarray]:
-    """Apply CLAHE to the L-channel in LAB color space.
-
-    Enhances local contrast without distorting the ZN stain colors.
-
-    Parameters
-    ----------
-    images : list of np.ndarray
-        BGR images.
-    clip_limit : float
-        CLAHE clip limit (higher = more contrast).
-    tile_grid_size : int
-        CLAHE tile grid size.
-
-    Returns
-    -------
-    list of np.ndarray
-        Enhanced images (uint8, BGR).
+    tile_grid: tuple[int, int] = (8, 8),
+) -> np.ndarray:
     """
-    log.info("Applying CLAHE (clip=%.1f, grid=%d)...", clip_limit, tile_grid_size)
-    clahe = cv2.createCLAHE(
-        clipLimit=clip_limit,
-        tileGridSize=(tile_grid_size, tile_grid_size),
-    )
+    Apply CLAHE (Contrast Limited Adaptive Histogram Equalization)
+    to enhance local contrast — critical for microscopy images.
+    """
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    l_channel, a_channel, b_channel = cv2.split(lab)
 
-    enhanced = []
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid)
+    l_enhanced = clahe.apply(l_channel)
+
+    lab_enhanced = cv2.merge([l_enhanced, a_channel, b_channel])
+    return cv2.cvtColor(lab_enhanced, cv2.COLOR_LAB2BGR)
+
+
+def normalize_exposure(images: list[np.ndarray]) -> list[np.ndarray]:
+    """
+    Normalize exposure across all tile images using histogram matching.
+    Uses the median-brightness image as reference.
+    """
+    if not images:
+        return images
+
+    # Compute mean brightness for each image
+    brightnesses = []
     for img in images:
-        lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
-        l_ch, a_ch, b_ch = cv2.split(lab)
-        l_ch = clahe.apply(l_ch)
-        lab = cv2.merge([l_ch, a_ch, b_ch])
-        enhanced.append(cv2.cvtColor(lab, cv2.COLOR_LAB2BGR))
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        brightnesses.append(np.mean(gray))
 
-    log.info("CLAHE complete")
-    return enhanced
+    # Use the image closest to median brightness as reference
+    median_brightness = np.median(brightnesses)
+    ref_idx = int(np.argmin(np.abs(np.array(brightnesses) - median_brightness)))
+    ref_img = images[ref_idx]
+
+    logger.info(f"Reference image for exposure: index {ref_idx} (brightness={brightnesses[ref_idx]:.1f})")
+
+    # Match histograms to reference
+    normalized = []
+    for i, img in enumerate(images):
+        if i == ref_idx:
+            normalized.append(img.copy())
+            continue
+
+        # Per-channel histogram matching
+        result = np.zeros_like(img)
+        for c in range(3):
+            result[:, :, c] = _match_histogram_channel(
+                img[:, :, c], ref_img[:, :, c]
+            )
+        normalized.append(result)
+
+    return normalized
 
 
-def apply_white_balance(images: list[np.ndarray]) -> list[np.ndarray]:
-    """Apply gray-world white balance normalization.
+def _match_histogram_channel(source: np.ndarray, reference: np.ndarray) -> np.ndarray:
+    """Match histogram of a single channel to a reference."""
+    src_hist, _ = np.histogram(source.flatten(), 256, [0, 256])
+    ref_hist, _ = np.histogram(reference.flatten(), 256, [0, 256])
 
-    Normalizes per-channel means to ensure consistent ZN stain
-    color rendering across tiles.
+    src_cdf = src_hist.cumsum()
+    ref_cdf = ref_hist.cumsum()
 
-    Parameters
-    ----------
-    images : list of np.ndarray
-        BGR images.
+    # Normalize CDFs
+    src_cdf = src_cdf / src_cdf[-1]
+    ref_cdf = ref_cdf / ref_cdf[-1]
 
-    Returns
-    -------
-    list of np.ndarray
-        White-balanced images (uint8).
+    # Create lookup table
+    lookup = np.zeros(256, dtype=np.uint8)
+    for src_val in range(256):
+        # Find the closest matching value in reference CDF
+        diff = np.abs(ref_cdf - src_cdf[src_val])
+        lookup[src_val] = np.argmin(diff)
+
+    return lookup[source]
+
+
+def white_balance(img: np.ndarray) -> np.ndarray:
     """
-    log.info("Applying white balance (gray-world)...")
-    balanced = []
-
-    for img in images:
-        img_f = img.astype(np.float32)
-        avg_b = img_f[:, :, 0].mean()
-        avg_g = img_f[:, :, 1].mean()
-        avg_r = img_f[:, :, 2].mean()
-        avg_gray = (avg_b + avg_g + avg_r) / 3.0
-
-        if avg_b > 0:
-            img_f[:, :, 0] *= avg_gray / avg_b
-        if avg_g > 0:
-            img_f[:, :, 1] *= avg_gray / avg_g
-        if avg_r > 0:
-            img_f[:, :, 2] *= avg_gray / avg_r
-
-        balanced.append(np.clip(img_f, 0, 255).astype(np.uint8))
-
-    log.info("White balance complete")
-    return balanced
-
-
-def preprocess_pipeline(
-    images: list[np.ndarray],
-    apply_ff: bool = True,
-    apply_clahe_flag: bool = True,
-    clahe_clip: float = 2.0,
-    clahe_grid: int = 8,
-) -> list[np.ndarray]:
-    """Run the full preprocessing pipeline.
-
-    Pipeline order:
-    1. White balance (gray-world)
-    2. Flat-field correction (if enabled)
-    3. CLAHE contrast enhancement (if enabled)
-
-    Parameters
-    ----------
-    images : list of np.ndarray
-        Raw loaded images.
-    apply_ff : bool
-        Whether to apply flat-field correction.
-    apply_clahe_flag : bool
-        Whether to apply CLAHE.
-    clahe_clip : float
-        CLAHE clip limit.
-    clahe_grid : int
-        CLAHE tile grid size.
-
-    Returns
-    -------
-    list of np.ndarray
-        Preprocessed images ready for stitching.
+    Simple white balance using gray world assumption.
     """
-    log.info("=== PREPROCESSING PIPELINE START ===")
-    result = images
+    result = img.copy().astype(np.float32)
+    avg_b = np.mean(result[:, :, 0])
+    avg_g = np.mean(result[:, :, 1])
+    avg_r = np.mean(result[:, :, 2])
+    avg_all = (avg_b + avg_g + avg_r) / 3.0
 
-    # 1. White balance
-    result = apply_white_balance(result)
+    result[:, :, 0] *= avg_all / (avg_b + 1e-6)
+    result[:, :, 1] *= avg_all / (avg_g + 1e-6)
+    result[:, :, 2] *= avg_all / (avg_r + 1e-6)
 
-    # 2. Flat-field correction
-    if apply_ff and len(result) > 0:
-        flat_field = estimate_flat_field(result)
-        result = apply_flat_field_correction(result, flat_field)
+    return np.clip(result, 0, 255).astype(np.uint8)
 
-    # 3. CLAHE
-    if apply_clahe_flag:
-        result = apply_clahe(result, clip_limit=clahe_clip, tile_grid_size=clahe_grid)
 
-    log.info("=== PREPROCESSING PIPELINE COMPLETE (%d images) ===", len(result))
-    return result
+def denoise_image(img: np.ndarray, strength: int = 5) -> np.ndarray:
+    """Apply non-local means denoising — good for microscopy noise."""
+    return cv2.fastNlMeansDenoisingColored(img, None, strength, strength, 7, 21)
+
+
+def sort_tile_files(folder: Path) -> list[Path]:
+    """
+    Sort tile image files by their natural numeric order.
+    Supports naming like IMG_4732.JPG, tile_001.png, etc.
+    """
+    extensions = {'.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp'}
+    files = [
+        f for f in sorted(folder.iterdir())
+        if f.is_file() and f.suffix.lower() in extensions
+    ]
+
+    # Natural sort by extracting numbers from filename
+    def natural_key(path: Path) -> list:
+        parts = re.split(r'(\d+)', path.stem)
+        return [int(p) if p.isdigit() else p.lower() for p in parts]
+
+    files.sort(key=natural_key)
+    return files
+
+
+def load_tile_set(
+    folder: Path,
+    apply_enhancement: bool = True,
+    apply_denoise: bool = False,
+    max_dim: Optional[int] = None,
+) -> tuple[list[np.ndarray], list[Path], tuple[int, int]]:
+    """
+    Load all tile images from a folder, apply preprocessing, and auto-detect grid.
+
+    Args:
+        folder: Path to folder containing tile images
+        apply_enhancement: Whether to apply CLAHE + white balance
+        apply_denoise: Whether to apply denoising
+        max_dim: Maximum dimension for resizing (None = full res)
+
+    Returns:
+        (images, file_paths, (n_rows, n_cols))
+    """
+    files = sort_tile_files(folder)
+    if not files:
+        raise FileNotFoundError(f"No image files found in {folder}")
+
+    n_images = len(files)
+    n_rows, n_cols = compute_grid_dimensions(n_images)
+
+    logger.info(f"Loading {n_images} tiles from {folder.name}")
+
+    images = []
+    for f in files:
+        img = cv2.imread(str(f))
+        if img is None:
+            logger.warning(f"Failed to load: {f.name}, skipping")
+            continue
+
+        if max_dim is not None:
+            h, w = img.shape[:2]
+            if max(h, w) > max_dim:
+                scale = max_dim / max(h, w)
+                img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+
+        if apply_enhancement:
+            img = white_balance(img)
+            img = apply_clahe(img)
+
+        if apply_denoise:
+            img = denoise_image(img)
+
+        images.append(img)
+
+    # Normalize exposure across all tiles
+    if apply_enhancement and len(images) > 1:
+        images = normalize_exposure(images)
+
+    logger.info(f"Loaded {len(images)} tiles, grid: {n_rows}×{n_cols}")
+    return images, files, (n_rows, n_cols)
