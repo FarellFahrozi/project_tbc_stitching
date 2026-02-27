@@ -93,6 +93,12 @@ Examples:
              "or 'feature' (SIFT/LoFTR keypoint matching) (default: grid)",
     )
     parser.add_argument(
+        "--transform",
+        choices=["auto", "homography", "affine", "translation"],
+        default="auto",
+        help="Transform estimation method (default: auto, homography for <=50 images, affine for >50)",
+    )
+    parser.add_argument(
         "--max-dim",
         type=int, default=None,
         help="Resize tiles so max dimension <= this value (for speed)",
@@ -151,6 +157,7 @@ def main():
         blend_mode=args.blend,
         overlap_ratio=args.overlap,
         mode=args.mode,
+        transform_type=args.transform,
     )
 
     common_kwargs = dict(

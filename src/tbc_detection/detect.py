@@ -101,8 +101,8 @@ def detect(opt):
     t0 = time.time()
     
     print()
-    print(Fore.BLUE +Back.WHITE+'DatasetSource:',source)
-    print(Fore.BLUE +Back.RESET+ '---------------------------------------------')
+    print(Fore.BLUE + 'DatasetSource:',source)
+    print(Fore.BLUE + '---------------------------------------------')
     print('The total number of AFB/FoV :')
     
     count = 0 

@@ -86,6 +86,40 @@ def _is_valid_homography(H: np.ndarray, det_range: tuple = (0.1, 10.0)) -> bool:
     return True
 
 
+def estimate_affine(
+    pts_src: np.ndarray,
+    pts_dst: np.ndarray,
+    method: int = cv2.LMEDS,
+) -> Optional[np.ndarray]:
+    """
+    Estimate a partial 2D affine transformation (translation + rotation + uniform scale).
+    Prevents severe perspective distortion in very large grid mosaics.
+    """
+    if len(pts_src) < 3 or len(pts_dst) < 3:
+        logger.warning(f"Insufficient points for affine: {len(pts_src)}")
+        return None
+
+    pts_src = np.float64(pts_src).reshape(-1, 1, 2)
+    pts_dst = np.float64(pts_dst).reshape(-1, 1, 2)
+
+    M, mask = cv2.estimateAffinePartial2D(
+        pts_src, pts_dst, method=method
+    )
+
+    if M is None:
+        logger.warning("Affine estimation failed")
+        return None
+
+    H = np.eye(3, dtype=np.float64)
+    H[:2, :] = M
+
+    inlier_count = int(mask.sum()) if mask is not None else 0
+    inlier_ratio = inlier_count / len(pts_src) if len(pts_src) > 0 else 0
+    logger.info(f"Affine: {inlier_count}/{len(pts_src)} inliers ({inlier_ratio:.1%})")
+
+    return H
+
+
 def estimate_translation(
     pts_src: np.ndarray,
     pts_dst: np.ndarray,

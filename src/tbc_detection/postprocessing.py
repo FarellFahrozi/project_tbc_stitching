@@ -116,5 +116,5 @@ class PostProcessor:
         elif (self.total_afb > 0) and (self.total_afb < 30):
             result = f"Scanty, {math.ceil(self.total_afb/3)} AFB"
             
-        print(Fore.BLUE + f"Classification Result        :" + Back.WHITE + Fore.RED + f" {result} ")
-        print(Fore.BLUE + Back.RESET + '-'*45)
+        print(Fore.BLUE + f"Classification Result        :" + Fore.RED + f" {result} ")
+        print(Fore.BLUE + '-'*45)

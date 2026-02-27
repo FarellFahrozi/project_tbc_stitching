@@ -77,6 +77,41 @@ def get_neighbor_pairs(n_rows: int, n_cols: int) -> list[tuple[int, int]]:
     return pairs
 
 
+def get_feature_candidate_pairs(
+    n_images: int,
+    approx_cols: int,
+    h_radius: int = 4,
+    v_radius: int = 4,
+) -> list[tuple[int, int]]:
+    """
+    Generate candidate neighbor pairs with an expanded radius search.
+    Crucial for feature-based matching when physical datasets have missing files / skips.
+
+    Args:
+        n_images: Total number of sequential items available
+        approx_cols: Expected visual grid width (used to guess row offsets)
+        h_radius: Horizontal search radius
+        v_radius: Vertical row search radius
+
+    Returns:
+        List of (idx_a, idx_b) tuples
+    """
+    pairs = set()
+    for i in range(n_images):
+        # Scan horizontal neighbors ahead (e.g., skips physical holes)
+        for h in range(1, h_radius + 1):
+            if i + h < n_images:
+                pairs.add((i, i + h))
+                
+        # Scan vertical neighbors in the row(s) below (e.g., skips multiple holes)
+        for v_offset in range(-v_radius, v_radius + 1):
+            j = i + approx_cols + v_offset
+            if i < j < n_images:
+                pairs.add((i, j))
+                
+    return sorted(list(pairs))
+
+
 def load_image(path: Path, max_dim: Optional[int] = None) -> np.ndarray:
     """
     Load an image in BGR, optionally resize if any dimension exceeds max_dim.

@@ -10,13 +10,14 @@ wheels/
 .venv
 
 # Agent AI
-.agent
+.agents
 
 # Data and Models
 datasets/
 models/
 projects_output/
 output_split/
+runs/
 traced_model.pt
 
 # Logs

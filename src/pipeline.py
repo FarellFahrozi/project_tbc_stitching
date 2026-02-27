@@ -25,9 +25,10 @@ from .registration import (
     compute_canvas_size,
     compute_global_transforms,
     estimate_homography,
+    estimate_affine,
     estimate_translation,
 )
-from .utils import get_neighbor_pairs, save_image, setup_logging
+from .utils import get_neighbor_pairs, get_feature_candidate_pairs, save_image, setup_logging
 
 logger = logging.getLogger(__name__)
 
@@ -194,6 +195,7 @@ class StitchingPipeline:
         overlap_ratio: float = 0.3,
         mode: str = "grid",
         device: Optional[str] = None,
+        transform_type: str = "auto",
     ):
         """
         Args:
@@ -202,10 +204,12 @@ class StitchingPipeline:
             overlap_ratio: Expected overlap ratio between adjacent tiles
             mode: 'grid' (position-based) or 'feature' (SIFT/LoFTR-based)
             device: GPU device for deep learning
+            transform_type: 'auto', 'homography', 'affine', or 'translation'
         """
         self.blend_mode = blend_mode
         self.overlap_ratio = overlap_ratio
         self.mode = mode
+        self.transform_type = transform_type
         self._device = device
 
         self.matcher = None
@@ -285,8 +289,14 @@ class StitchingPipeline:
         else:
             # Feature-based mode
             logger.info("Step 2/5: Matching features between adjacent tiles...")
-            pairs = get_neighbor_pairs(rows, cols)
+            pairs = get_feature_candidate_pairs(n_tiles, cols, h_radius=3, v_radius=3)
             pairwise_H = {}
+
+            # Auto-select robust transform for large grids
+            current_transform = self.transform_type
+            if current_transform == "auto":
+                current_transform = "affine" if n_tiles > 50 else "homography"
+                logger.info(f"Auto-selected transform type: {current_transform} (for {n_tiles} tiles)")
 
             for idx_a, idx_b in tqdm(pairs, desc="Matching pairs"):
                 pts_a, pts_b = self.matcher.match(images[idx_a], images[idx_b])
@@ -297,7 +307,15 @@ class StitchingPipeline:
                     )
                     continue
 
-                H = estimate_homography(pts_a, pts_b)
+                if current_transform == "affine":
+                    H = estimate_affine(pts_a, pts_b)
+                    if H is None:  # fallback
+                        H = estimate_translation(pts_a, pts_b)
+                elif current_transform == "translation":
+                    H = estimate_translation(pts_a, pts_b)
+                else:
+                    H = estimate_homography(pts_a, pts_b)
+                    
                 if H is not None:
                     pairwise_H[(idx_a, idx_b)] = H
 
@@ -351,9 +369,38 @@ class StitchingPipeline:
         for i in tqdm(range(n_tiles), desc="Blending tiles"):
             H = adjusted_H[i]
 
-            # Warp tile to canvas space
+            # Calculate bounding box of the tile on the global canvas
+            corners = np.float64([[0, 0], [tile_w, 0], [tile_w, tile_h], [0, tile_h]])
+            transformed = cv2.perspectiveTransform(corners.reshape(-1, 1, 2), H).reshape(-1, 2)
+            
+            x_min, y_min = np.floor(transformed.min(axis=0)).astype(int)
+            x_max, y_max = np.ceil(transformed.max(axis=0)).astype(int)
+
+
+            # Clip against canvas size
+            x_min = max(0, x_min)
+            y_min = max(0, y_min)
+            x_max = min(canvas_w, x_max)
+            y_max = min(canvas_h, y_max)
+            
+            bb_w = x_max - x_min
+            bb_h = y_max - y_min
+            
+            if bb_w <= 0 or bb_h <= 0:
+                logger.warning(f"Tile {i} bounding box is invalid ({bb_w}x{bb_h}), skipping blend.")
+                continue
+
+            # Translate H to ROI's local coordinates
+            T_roi = np.array([
+                [1, 0, -x_min],
+                [0, 1, -y_min],
+                [0, 0, 1]
+            ], dtype=np.float64)
+            H_roi = T_roi @ H
+
+            # Warp tile to ROI space
             warped = cv2.warpPerspective(
-                images[i], H, (canvas_w, canvas_h),
+                images[i], H_roi, (bb_w, bb_h),
                 flags=cv2.INTER_LINEAR,
                 borderMode=cv2.BORDER_CONSTANT,
                 borderValue=(0, 0, 0),
@@ -361,7 +408,7 @@ class StitchingPipeline:
 
             # Warp weight map
             warped_weight = cv2.warpPerspective(
-                weight_template, H, (canvas_w, canvas_h),
+                weight_template, H_roi, (bb_w, bb_h),
                 flags=cv2.INTER_LINEAR,
                 borderMode=cv2.BORDER_CONSTANT,
                 borderValue=0,
@@ -373,19 +420,31 @@ class StitchingPipeline:
                 tile_out_path = export_tiles_dir / f"tile_{i:03d}_{tile_name}.jpg"
                 save_image(warped, tile_out_path, quality=95)
 
+            # Extract canvas ROI
+            canvas_roi = canvas[y_min:y_max, x_min:x_max]
+
             # Blend
             if self.blend_mode == "multiband":
-                canvas = multiband_blend(canvas, warped, warped_weight, levels=5)
+                blended_roi = multiband_blend(canvas_roi, warped, warped_weight, levels=5)
             else:
-                canvas = linear_blend(
-                    canvas.astype(np.float32),
+                blended_roi = linear_blend(
+                    canvas_roi.astype(np.float32),
                     warped.astype(np.float32),
                     warped_weight,
                 ).astype(np.uint8)
 
+            # Inject blended ROI back to canvas
+            canvas[y_min:y_max, x_min:x_max] = blended_roi
+
         # -- Step 5: Post-process --
         logger.info("Step 5/5: Post-processing...")
         result = postprocess(canvas, crop=True, enhance=True)
+
+        original_h, original_w = result.shape[:2]
+        
+        # Enforce output matrix sizing to equal native tile dataset
+        logger.info(f"Resizing gigapixel {original_w}x{original_h} mosaic down to native tile resolution {tile_w}x{tile_h}...")
+        result = cv2.resize(result, (tile_w, tile_h), interpolation=cv2.INTER_AREA)
 
         elapsed = time.time() - t_start
         logger.info(

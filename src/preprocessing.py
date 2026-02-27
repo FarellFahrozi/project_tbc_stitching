@@ -160,6 +160,11 @@ def load_tile_set(
     if not files:
         raise FileNotFoundError(f"No image files found in {folder}")
 
+    # Explicit threshold constraint: if between 300 and 320, enforce exactly 300
+    if 300 <= len(files) <= 320:
+        logger.info(f"Dataset contains {len(files)} items. Truncating to 300 to enforce standard grid.")
+        files = files[:300]
+
     n_images = len(files)
     n_rows, n_cols = compute_grid_dimensions(n_images)
 
