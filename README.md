@@ -11,11 +11,11 @@ graph TD
     A[Raw Microscopy Image Tiles] --> B{Choose Stitching Mode}
     
     subgraph Stitching Pipeline
-    B -->|Grid Mode<br>(Fast, Sequential)| C[Phase Correlation Optimization]
-    B -->|Feature Mode<br>(Robust, Missing Tiles)| D[SIFT / LoFTR Matching]
+    B -->|"Grid Mode (Fast, Sequential)"| C[Phase Correlation Optimization]
+    B -->|"Feature Mode (Robust, Missing Tiles)"| D[SIFT / LoFTR Matching]
     C --> E[Compute Global Transformations]
     D --> E
-    E --> F[Memory Constrained Warping<br>Bounding Box Calculation]
+    E --> F["Memory Constrained Warping (Bounding Box Calculation)"]
     F --> G[Multiband / Linear Blending]
     G --> H[Native Output Resolution Clamping]
     end
@@ -28,7 +28,7 @@ graph TD
     J --> K[Object Detection & BBox Generation]
     K --> L[AFB Cropping & Counting]
     L --> M[Field of View Analysis]
-    M --> N[Severity Classification<br>Negatif, Scanty, 1+, 2+, 3+]
+    M --> N["Severity Classification (Negatif, Scanty, 1+, 2+, 3+)"]
     end
     
     N --> O[Final Detection Report]
