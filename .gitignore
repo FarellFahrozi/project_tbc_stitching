@@ -16,6 +16,7 @@ wheels/
 datasets/
 models/
 projects_output/
+output/
 output_split/
 runs/
 traced_model.pt

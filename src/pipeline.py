@@ -234,12 +234,14 @@ class StitchingPipeline:
         n_rows: Optional[int] = None,
         n_cols: Optional[int] = None,
         export_tiles_dir: Optional[Path] = None,
-    ) -> np.ndarray:
+        return_metadata: bool = False,
+    ) -> np.ndarray | tuple[np.ndarray, dict]:
         """
         Stitch all tile images from a folder into a single mosaic.
 
         Returns:
             Stitched mosaic image (BGR, uint8)
+            If return_metadata=True, returns (mosaic, metadata_dict)
         """
         folder = Path(folder)
         if export_tiles_dir:
@@ -249,6 +251,21 @@ class StitchingPipeline:
 
         t_start = time.time()
         logger.info(f"=== Starting stitching: {folder.name} ===")
+
+        # Check for folder-specific overlap configuration
+        current_overlap = self.overlap_ratio
+        overlap_file = folder / "overlap.txt"
+        if overlap_file.exists():
+            try:
+                with open(overlap_file, "r") as f:
+                    val = float(f.read().strip())
+                    if 0.0 <= val <= 1.0:
+                        current_overlap = val
+                        logger.info(f"Found folder-specific overlap: {current_overlap:.0%}")
+                    else:
+                        logger.warning(f"Invalid overlap value in {overlap_file}: {val}. Using default.")
+            except Exception as e:
+                logger.warning(f"Failed to read {overlap_file}: {e}. Using default overlap.")
 
         # -- Step 1: Load & preprocess --
         logger.info("Step 1/5: Loading and preprocessing tiles...")
@@ -271,19 +288,18 @@ class StitchingPipeline:
 
         logger.info(f"Grid: {rows}x{cols} = {n_tiles} tiles")
         tile_h, tile_w = images[0].shape[:2]
-        logger.info(f"Tile size: {tile_w}x{tile_h}")
-
+        
         # -- Step 2: Compute tile positions --
+        logger.info("Step 2/5: Computing grid positions...")
+        expected_grid_H = _compute_grid_positions(
+            rows, cols, tile_h, tile_w, current_overlap
+        )
+        
         if self.mode == "grid":
-            logger.info("Step 2/5: Computing grid positions...")
-            global_H = _compute_grid_positions(
-                rows, cols, tile_h, tile_w, self.overlap_ratio
-            )
-
             # -- Step 3: Refine with global optimization --
             logger.info("Step 3/5: Refining with global optimization...")
             global_H = _refine_grid_with_global_optimization(
-                images, global_H, rows, cols
+                images, expected_grid_H, rows, cols
             )
 
         else:
@@ -295,8 +311,10 @@ class StitchingPipeline:
             # Auto-select robust transform for large grids
             current_transform = self.transform_type
             if current_transform == "auto":
-                current_transform = "affine" if n_tiles > 50 else "homography"
-                logger.info(f"Auto-selected transform type: {current_transform} (for {n_tiles} tiles)")
+                # For large sequences, Affine and Homography accumulate scale/skew drift exponentially.
+                # Translation is perfectly robust against drift for grid-aligned microscopy.
+                current_transform = "translation" if n_tiles > 20 else "homography"
+                logger.info(f"Auto-selected transform type: {current_transform} (for {n_tiles} tiles to prevent drift)")
 
             for idx_a, idx_b in tqdm(pairs, desc="Matching pairs"):
                 pts_a, pts_b = self.matcher.match(images[idx_a], images[idx_b])
@@ -317,6 +335,21 @@ class StitchingPipeline:
                     H = estimate_homography(pts_a, pts_b)
                     
                 if H is not None:
+                    # Enforce Grid Spatial Constraint
+                    dx = H[0, 2]
+                    dy = H[1, 2]
+                    expected_dx = -(expected_grid_H[idx_b][0, 2] - expected_grid_H[idx_a][0, 2])
+                    expected_dy = -(expected_grid_H[idx_b][1, 2] - expected_grid_H[idx_a][1, 2])
+                    
+                    max_dev_x = tile_w * 0.20
+                    max_dev_y = tile_h * 0.20
+                    
+                    if abs(dx - expected_dx) > max_dev_x or abs(dy - expected_dy) > max_dev_y:
+                        logger.warning(f"Pair ({idx_a}, {idx_b}): Rejected geographically implausible match. "
+                                       f"Actual (dx={dx:.1f}, dy={dy:.1f}), Expected (dx={expected_dx:.1f}, dy={expected_dy:.1f}). "
+                                       f"Diff = ({(dx - expected_dx):.1f}, {(dy - expected_dy):.1f})")
+                        continue
+                        
                     pairwise_H[(idx_a, idx_b)] = H
 
             logger.info(f"Successful pairwise matches: {len(pairwise_H)}/{len(pairs)}")
@@ -325,17 +358,14 @@ class StitchingPipeline:
                 logger.warning(
                     "Too few feature matches. Falling back to grid-based positioning."
                 )
-                global_H = _compute_grid_positions(
-                    rows, cols, tile_h, tile_w, self.overlap_ratio
-                )
                 global_H = _refine_grid_with_global_optimization(
-                    images, global_H, rows, cols
+                    images, expected_grid_H, rows, cols
                 )
             else:
                 logger.info("Step 3/5: Computing global alignment...")
                 center_idx = (rows // 2) * cols + (cols // 2)
                 global_H = compute_global_transforms(
-                    pairwise_H, n_tiles, rows, cols, anchor=center_idx
+                    pairwise_H, n_tiles, rows, cols, anchor=center_idx, expected_grid_H=expected_grid_H
                 )
 
         # -- Step 4: Warp and blend --
@@ -350,7 +380,7 @@ class StitchingPipeline:
                 f"falling back to grid positioning"
             )
             global_H = _compute_grid_positions(
-                rows, cols, tile_h, tile_w, self.overlap_ratio
+                rows, cols, tile_h, tile_w, current_overlap
             )
             offset, (canvas_w, canvas_h) = compute_canvas_size(
                 global_H, (tile_h, tile_w)
@@ -363,7 +393,7 @@ class StitchingPipeline:
         canvas = np.zeros((canvas_h, canvas_w, 3), dtype=np.uint8)
 
         # Create weight map for each tile (for blending)
-        border_w = max(30, int(min(tile_h, tile_w) * self.overlap_ratio * 0.5))
+        border_w = max(30, int(min(tile_h, tile_w) * current_overlap * 0.5))
         weight_template = create_weight_map((tile_h, tile_w), border_width=border_w)
 
         for i in tqdm(range(n_tiles), desc="Blending tiles"):
@@ -442,15 +472,24 @@ class StitchingPipeline:
 
         original_h, original_w = result.shape[:2]
         
-        # Enforce output matrix sizing to equal native tile dataset
-        logger.info(f"Resizing gigapixel {original_w}x{original_h} mosaic down to native tile resolution {tile_w}x{tile_h}...")
-        result = cv2.resize(result, (tile_w, tile_h), interpolation=cv2.INTER_AREA)
+        # Removed explicit resize so the mosaic retains its physical layout size
+        # result = cv2.resize(result, (tile_w, tile_h), interpolation=cv2.INTER_AREA)
 
         elapsed = time.time() - t_start
         logger.info(
             f"=== Stitching complete: {result.shape[1]}x{result.shape[0]} "
             f"({elapsed:.1f}s) ==="
         )
+        
+        if return_metadata:
+            metadata = {
+                "files": files,
+                "transforms": adjusted_H,
+                "tile_shape": (tile_h, tile_w),
+                "canvas_size": (canvas_w, canvas_h)
+            }
+            return result, metadata
+            
         return result
 
     def stitch_all_folders(

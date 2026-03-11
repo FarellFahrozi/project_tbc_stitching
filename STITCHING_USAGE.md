@@ -29,7 +29,15 @@ Regardless of canvas deformations, the output is instantly resized proportionall
 
 Before running, ensure your datasets are contained within a folder (e.g. `datasets/scanty/25001201A-206`).
 
-### Basic Single Folder Execution
+### ☁️ Google Colab Execution
+When running in Google Colab, make sure to mount your Google Drive and set the folder paths correctly so that you don't run out of temporary disk space.
+
+```bash
+# Example: Running the stitching process and saving to Google Drive
+!python -m src.main --input "/content/drive/MyDrive/datasets/scanty/25001201A-206" --output "/content/drive/MyDrive/projects_output"
+```
+
+### Basic Single Folder Execution (Local)
 Process one folder with default Auto-Grid settings:
 ```bash
 uv run python -m src.main --input "datasets/scanty/25001201A-206" --output "projects_output"

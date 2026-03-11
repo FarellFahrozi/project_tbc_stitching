@@ -21,7 +21,15 @@ pip install -r src/tbc_detection/requirements.txt
 
 Gunakan script `src/tbc_detection/main_pipeline.py` untuk menjalankan proses deteksi.
 
-### Perintah Dasar
+### ☁️ Eksekusi di Google Colab
+Saat menjalankan di Google Colab, pastikan Anda telah me-*mount* Google Drive untuk mencegah *error* terkait penyimpanan *local / temporary*.
+
+```bash
+# Contoh eksekusi dengan membaca data dari Google Drive
+!python src/tbc_detection/main_pipeline.py --source "/content/drive/MyDrive/Positif_3+/25006901A4-265" --weights "./models/best.pt" --conf 0.25
+```
+
+### Perintah Dasar (Lokal)
 
 ```bash
 uv run python src/tbc_detection/main_pipeline.py --source "PATH_KE_GAMBAR_ATAU_FOLDER"
@@ -54,9 +62,30 @@ uv run python src/tbc_detection/main_pipeline.py --source "test_image.jpg"
 uv run python src/tbc_detection/main_pipeline.py --download-data --source "datasets/tes-j15gl-v11/test/images"
 ```
 
-## 3. Memahami Hasil Output
+## 3. Workflow "Detect then Stitch" (Akurat untuk Mosaic)
 
-Setelah proses selesai, hasil deteksi akan disimpan di folder `runs/detect/exp*` (nama folder akan bertambah setiap kali dijalankan, misal `exp`, `exp2`, `exp3`).
+Jika Anda ingin mendeteksi bakteri pada gambar area besar (Mosaic), jangan langsung mendeteksi gambar hasil mosaic. Gunakan script `src/detect_and_stitch.py` untuk menjalankan deteksi pada potongan gambar (per-image) lalu menggabungkannya ke gambar mosaic beserta titik koordinatnya secara akurat 100%.
+
+### Perintah Dasar
+```bash
+uv run python src/detect_and_stitch.py --input "PATH_KE_FOLDER_GAMBAR_RAW" --output "PATH_OUTPUT_FOLDER"
+```
+
+### Contoh Penggunaan
+```bash
+uv run python src/detect_and_stitch.py --input "datasets/tb3+/25000901A3-203" --output "runs/detect_stitch" --conf 0.25
+```
+
+Script ini akan otomatis:
+1. Menjalankan deteksi YOLO pada tiap gambar didalam folder.
+2. Melakukan stitching / mosaic pada gambar-gambar tersebut.
+3. Melakukan transformasi koordinat dari setiap gambar kedalam koordinat gambar gigapixel mosaic secara proporsional.
+4. Menghasilkan gambar mosaic baru yang sudah di-annotasi `AFB` beserta file `.txt` labelnya.
+5. Memberikan laporan ringkasan TBC (*Classification Result*).
+
+## 4. Memahami Hasil Output
+
+Setelah proses selesai, hasil deteksi akan disimpan di folder `runs/detect/exp*` (nama folder akan bertambah setiap kali dijalankan, misal `exp`, `exp2`, `exp3`). Atau jika menggunakan mode "Detect then Stitch", hasilnya ada di direktori output yang di tentukan (contoh: `runs/detect_stitch`).
 
 Di dalam folder tersebut terdapat:
 - **`*.jpg`**: Gambar asli yang telah diberi kotak deteksi (bounding box).
@@ -84,7 +113,7 @@ Classification Result        : TB 1+
 - **Total Boxes**: Jumlah bakteri yang terdeteksi.
 - **Classification Result**: Klasifikasi tingkat keparahan TBC (Negatif, Scanty, 1+, 2+, 3+).
 
-## 4. Troubleshooting Umum
+## 5. Troubleshooting Umum
 
 **Error: `YOLOv7 modules not found`**
 - Pastikan folder `src/yolov7` ada. Jika hilang, clone ulang: `git clone https://github.com/WongKinYiu/yolov7.git src/yolov7`

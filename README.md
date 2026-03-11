@@ -75,6 +75,47 @@ Ensure the `src/yolov7` repository module exists for the detection feature. If m
 git clone https://github.com/WongKinYiu/yolov7.git src/yolov7
 ```
 
+### ☁️ Google Colab Setup & Folder Management
+To run this project smoothly in Google Colab without path-related errors, follow these steps:
+
+1. **Mount Google Drive & Clone Repository:**
+   It is highly recommended to mount Google Drive for handling large datasets and saving results.
+   ```python
+   from google.colab import drive
+   drive.mount('/content/drive')
+   
+   !git clone https://github.com/FarellFahrozi/stitching_mosaic_images.git
+   %cd stitching_mosaic_images
+   ```
+
+2. **Install the required dependencies:**
+   ```python
+   !pip install -r requirements.txt
+   ```
+
+3. **(Optional) Clone YOLOv7 if detection is needed:**
+   ```python
+   !git clone https://github.com/WongKinYiu/yolov7.git src/yolov7
+   ```
+
+4. **Managing Folders (Datasets, Models, and Outputs):**
+   When running on Colab, Colab's local storage is temporary. You should link your Google Drive folders to the project directory or reference them directly.
+   
+   * **Linking Datasets & Models:**
+     ```python
+     # Make a symbolic link from your Drive to the project's datasets folder
+     !ln -s "/content/drive/MyDrive/Your_Dataset_Folder" ./datasets/colab_dataset
+     
+     # Make sure your YOLOv7 weights are available (e.g. copying from drive)
+     !mkdir -p models
+     !cp "/content/drive/MyDrive/Your_Model_Folder/best.pt" ./models/best.pt
+     ```
+   * **Saving Output to Drive:**
+     When running the scripts, point the `--output` or `--source` flags directly to your Google Drive to permanently save your results.
+     ```bash
+     !python -m src.main -i "./datasets/colab_dataset" -o "/content/drive/MyDrive/Stitch_Output"
+     ```
+
 ---
 
 ## 🕹️ General Usage Guide

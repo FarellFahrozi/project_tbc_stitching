@@ -139,6 +139,11 @@ def estimate_translation(
     H[0, 2] = dx
     H[1, 2] = dy
 
+    # Reject absurd translations (e.g., > 10000 pixels) that would blow up the canvas
+    if abs(dx) > 5000 or abs(dy) > 5000:
+        logger.warning(f"Rejected massive translation jump: dx={dx:.1f}, dy={dy:.1f}")
+        return None
+
     logger.info(f"Translation: dx={dx:.1f}, dy={dy:.1f}")
     return H
 
@@ -149,6 +154,7 @@ def compute_global_transforms(
     n_rows: int,
     n_cols: int,
     anchor: int = 0,
+    expected_grid_H: Optional[list[np.ndarray]] = None,
 ) -> list[np.ndarray]:
     """
     Compute global transforms for each tile by chaining pairwise homographies
@@ -162,6 +168,7 @@ def compute_global_transforms(
         n_rows: Grid rows
         n_cols: Grid columns
         anchor: Index of the anchor/reference tile
+        expected_grid_H: Optional list of fallback transforms for unconnected tiles
 
     Returns:
         List of 3×3 transforms, one per tile (anchor gets identity)
@@ -194,16 +201,17 @@ def compute_global_transforms(
     # Check for unconnected tiles
     unconnected = [i for i in range(n_tiles) if global_H[i] is None]
     if unconnected:
-        logger.warning(f"Unconnected tiles: {unconnected}. Using estimated positions.")
+        logger.warning(f"Unconnected tiles: {unconnected}. Using fallback positions.")
         # Fallback: estimate position from grid
         for idx in unconnected:
-            r, c = divmod(idx, n_cols)
-            # Estimate tile size from a connected tile
-            ref_idx = next(i for i in range(n_tiles) if global_H[i] is not None)
-            global_H[idx] = np.eye(3, dtype=np.float64)
-            # This is a rough estimate — actual offset depends on tile size
-            global_H[idx][0, 2] = c * 500  # placeholder
-            global_H[idx][1, 2] = r * 500
+            if expected_grid_H is not None:
+                global_H[idx] = expected_grid_H[idx].copy()
+            else:
+                r, c = divmod(idx, n_cols)
+                global_H[idx] = np.eye(3, dtype=np.float64)
+                # This is a rough estimate — actual offset depends on tile size
+                global_H[idx][0, 2] = c * 500  # placeholder
+                global_H[idx][1, 2] = r * 500
 
     return global_H
 

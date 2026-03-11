@@ -60,11 +60,37 @@ def sharpen(img: np.ndarray, strength: float = 0.5) -> np.ndarray:
     return sharpened
 
 
+def enhance_bacteria_color(img: np.ndarray, saturation_scale: float = 1.3) -> np.ndarray:
+    """
+    Selectively enhance the saturation of pink/red hues (typical for TB bacteria in
+    Ziehl-Neelsen stain) without overly affecting the blue background.
+    """
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV).astype(np.float32)
+    
+    h = hsv[:, :, 0]
+    s = hsv[:, :, 1]
+    
+    # OpenCV HSV Hue is [0, 179]
+    # Pink and Red hues generally fall in [140, 179] and [0, 15]
+    mask1 = (h >= 140) & (h <= 179)
+    mask2 = (h >= 0) & (h <= 15)
+    mask = mask1 | mask2
+    
+    # Increase saturation where mask is true
+    s[mask] = s[mask] * saturation_scale
+    
+    # Clip and build back hsv
+    hsv[:, :, 1] = np.clip(s, 0, 255)
+    
+    return cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+
+
 def postprocess(
     mosaic: np.ndarray,
     crop: bool = True,
     enhance: bool = True,
-    sharpen_output: bool = False,
+    sharpen_output: bool = True,
+    enhance_color: bool = True,
 ) -> np.ndarray:
     """
     Full postprocessing pipeline.
@@ -74,10 +100,16 @@ def postprocess(
     if crop:
         result = auto_crop_black(result)
 
+    if enhance_color:
+        logger.info("Enhancing bacteria (pink/red) color saturation...")
+        result = enhance_bacteria_color(result)
+
     if enhance:
+        logger.info("Applying global contrast enhancement (CLAHE)...")
         result = enhance_contrast(result)
 
     if sharpen_output:
+        logger.info("Applying unsharp masking for detail sharpening...")
         result = sharpen(result)
 
     return result
