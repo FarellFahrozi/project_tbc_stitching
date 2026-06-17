@@ -44,6 +44,70 @@ except ImportError as e:
     sys.exit(1)
 
 
+def _ultralytics_nms(prediction, conf_thres=0.25, iou_thres=0.45, classes=None, agnostic=False):
+    """
+    NMS for ultralytics DetectionModel output.
+
+    Ultralytics (YOLOv8/YOLO11) eval-mode output is already decoded:
+        [batch, num_preds, 4+nc]  where col 0-3 = x1,y1,x2,y2 in ABSOLUTE
+        PIXEL coords of the inference image, col 4..4+nc = class scores.
+
+    YOLOv7's non_max_suppression assumes the first 4 cols are CX,CY,W,H and
+    calls xywh2xyxy() internally — feeding xyxy data through it scrambles the
+    coordinates into box-sized values that span ~half the image, producing the
+    "giant bounding box" symptom visible in the mosaic.
+
+    This function does a correct confidence-filter + torchvision NMS on the
+    already-decoded xyxy predictions and returns the same output shape
+    ([x1,y1,x2,y2, conf, cls_id] per kept detection) that the rest of
+    detect.py expects downstream.
+    """
+    from torchvision.ops import nms as tv_nms
+
+    output = []
+    for pred in prediction:                     # iterate over batch
+        # pred: [num_preds, 4+nc]
+        nc = pred.shape[1] - 4
+        boxes_raw = pred[:, :4]                 # xyxy in inference px space
+        scores_raw = pred[:, 4:]                # class scores [num_preds, nc]
+
+        # Max class score and its index per prediction
+        conf, cls_idx = scores_raw.max(dim=1)
+
+        # Confidence filter
+        mask = conf > conf_thres
+        boxes_raw = boxes_raw[mask]
+        conf = conf[mask]
+        cls_idx = cls_idx[mask].float()
+
+        if classes is not None:
+            keep_cls = torch.zeros(len(cls_idx), dtype=torch.bool, device=cls_idx.device)
+            for c in classes:
+                keep_cls |= (cls_idx == c)
+            boxes_raw = boxes_raw[keep_cls]
+            conf = conf[keep_cls]
+            cls_idx = cls_idx[keep_cls]
+
+        if len(boxes_raw) == 0:
+            output.append(torch.zeros((0, 6), device=prediction.device))
+            continue
+
+        if agnostic:
+            keep = tv_nms(boxes_raw, conf, iou_thres)
+        else:
+            keep_list = []
+            for c in cls_idx.unique():
+                idx = (cls_idx == c).nonzero(as_tuple=False).view(-1)
+                k = tv_nms(boxes_raw[idx], conf[idx], iou_thres)
+                keep_list.append(idx[k])
+            keep = torch.cat(keep_list) if keep_list else torch.zeros(0, dtype=torch.long, device=boxes_raw.device)
+
+        det = torch.cat([boxes_raw[keep], conf[keep].unsqueeze(1), cls_idx[keep].unsqueeze(1)], dim=1)
+        output.append(det)
+
+    return output
+
+
 def detect(opt):
     source, weights, view_img, save_txt, imgsz, trace = opt.source, opt.weights, opt.view_img, opt.save_txt, opt.img_size, not opt.no_trace
     save_img = not opt.nosave and not source.endswith('.txt')  # save inference images
@@ -56,6 +120,24 @@ def detect(opt):
     # Directories
     save_dir = Path(increment_path(Path(opt.project) / opt.name, exist_ok=opt.exist_ok))  # increment run
     (save_dir / 'labels' if save_txt else save_dir).mkdir(parents=True, exist_ok=True)
+
+    # When reusing an existing project dir (--exist-ok), wipe stale label .txt
+    # files from prior runs. detect.py opens label files in 'a' (append) mode,
+    # so without this, detections from previous runs silently accumulate and
+    # pollute downstream consumers like detect_and_stitch.py (which reads
+    # every label file in the directory). This was causing "thousands of AFBs"
+    # in the final stitched report even after per-tile detection was fixed.
+    if save_txt and opt.exist_ok:
+        labels_dir_to_clear = save_dir / 'labels'
+        if labels_dir_to_clear.exists():
+            stale_count = 0
+            for stale in labels_dir_to_clear.glob("*.txt"):
+                stale.unlink()
+                stale_count += 1
+            if stale_count > 0:
+                print(Fore.YELLOW +
+                      f"[INFO] Cleared {stale_count} stale label file(s) from "
+                      f"previous run in {labels_dir_to_clear}" + Fore.RESET)
     
     # Initialize
     set_logging()
@@ -65,10 +147,19 @@ def detect(opt):
     # Load model
     print(f"Loading weights from: {weights}")
     model = attempt_load(weights, map_location=device)  # load FP32 model
-    
+
     if model is None:
         print("Failed to load model. Exiting.")
         return
+
+    # Detect ultralytics models (YOLOv8/YOLO11). Their eval-mode output is
+    # already decoded xyxy pixel coords, unlike YOLOv7 which outputs raw
+    # anchor offsets (cx,cy,w,h). Mixing the two causes the "giant bbox" bug.
+    is_ultralytics_model = 'ultralytics' in type(model).__module__
+    if is_ultralytics_model:
+        print(Fore.CYAN + f"[INFO] Detected ultralytics model ({type(model).__name__}). "
+              f"Using xyxy-aware NMS path." + Fore.RESET)
+        model = model.float()  # ultralytics FP16 weights need explicit cast for CPU
 
     stride = int(model.stride.max())  # model stride
     imgsz = check_img_size(imgsz, s=stride)  # check img_size
@@ -128,9 +219,136 @@ def detect(opt):
         pred = model(img, augment=opt.augment)[0]
         t2 = time_synchronized()
 
-        # Apply NMS
-        pred = non_max_suppression(pred, opt.conf_thres, opt.iou_thres, classes=opt.classes, agnostic=opt.agnostic_nms)
+        # Compatibility for models without objectness score (e.g., RT-DETR)
+        nc = len(names)
+
+        # One-time diagnostic: dump the raw model output statistics so we can
+        # verify (a) the CLI conf_thres reached us, (b) the model output format,
+        # and (c) how many anchors are scoring above various thresholds. This
+        # makes it possible to distinguish "code bug" from "model bug" when
+        # the false-positive count looks unreasonable.
+        if not getattr(detect, "_diag_logged", False):
+            print(Fore.CYAN + "=" * 60)
+            print(Fore.CYAN + "[DIAGNOSTIC] First-tile model output stats")
+            print(Fore.CYAN + f"  pred.shape          : {tuple(pred.shape)}")
+            print(Fore.CYAN + f"  num_classes (names) : {nc}")
+            print(Fore.CYAN + f"  model_type          : {'ultralytics (xyxy-decoded)' if is_ultralytics_model else ('RT-DETR (4+nc)' if pred.shape[2] == 4 + nc else 'YOLOv7 (5+nc)')}")
+            print(Fore.CYAN + f"  opt.conf_thres      : {opt.conf_thres}")
+            print(Fore.CYAN + f"  opt.iou_thres       : {opt.iou_thres}")
+            print(Fore.CYAN + f"  bbox cols range     : [{pred[..., :4].min().item():.3f}, {pred[..., :4].max().item():.3f}]")
+            if is_ultralytics_model:
+                # col 4..end = class scores (already decoded probabilities)
+                conf_scores = pred[..., 4:]
+                print(Fore.CYAN + f"  class score range   : [{conf_scores.min().item():.4f}, {conf_scores.max().item():.4f}]")
+                for t in (0.1, 0.25, 0.5, 0.7):
+                    cnt = (conf_scores > t).sum().item()
+                    print(Fore.CYAN + f"  cls score > {t}    : {cnt} preds")
+            else:
+                raw_scores = pred[..., 4:] if pred.shape[2] == 4 + nc else pred[..., 5:]
+                print(Fore.CYAN + f"  raw score range     : [{raw_scores.min().item():.4f}, {raw_scores.max().item():.4f}]")
+                for t in (0.1, 0.3, 0.5, 0.7, 0.9):
+                    cnt = (raw_scores > t).sum().item()
+                    print(Fore.CYAN + f"  raw score > {t}     : {cnt} anchors")
+                sig = raw_scores.sigmoid()
+                print(Fore.CYAN + f"  sigmoid(raw) range  : [{sig.min().item():.4f}, {sig.max().item():.4f}]")
+            print(Fore.CYAN + "=" * 60 + Fore.RESET)
+            detect._diag_logged = True
+
+        if pred.shape[2] == 4 + nc:
+            # RT-DETR outputs bbox in normalized coordinates (0-1).
+            # YOLOv7's NMS and downstream pipeline expect pixel coordinates.
+            # Denormalize: multiply by inference image dimensions.
+            pred[..., 0] *= img.shape[3]  # cx * width
+            pred[..., 1] *= img.shape[2]  # cy * height
+            pred[..., 2] *= img.shape[3]  # w  * width
+            pred[..., 3] *= img.shape[2]  # h  * height
+
+            cls_scores = pred[..., 4:]
+
+            # Auto-detect score format. Some RT-DETR exports emit RAW LOGITS
+            # for class scores (no final sigmoid). YOLOv7 NMS interprets the
+            # score column as a probability, so feeding logits in causes the
+            # conf-threshold semantics to break and ~hundreds of garbage
+            # queries to pass per image (false positives even on negatives).
+            # If anything sits outside [0, 1] we treat it as logits and sigmoid.
+            if cls_scores.numel() > 0:
+                s_min = cls_scores.min().item()
+                s_max = cls_scores.max().item()
+                if s_min < -1e-3 or s_max > 1.0 + 1e-3:
+                    if not getattr(detect, "_logit_warned", False):
+                        print(Fore.YELLOW +
+                              f"[INFO] RT-DETR class scores look like raw logits "
+                              f"(range [{s_min:.3f}, {s_max:.3f}]). "
+                              f"Applying sigmoid before NMS." + Fore.RESET)
+                        detect._logit_warned = True
+                    cls_scores = cls_scores.sigmoid()
+
+            if nc == 1:
+                # CRITICAL: YOLOv7's NMS has a single-class shortcut that does
+                # `x[:, 5:] = x[:, 4:5]`, OVERWRITING the cls column with the
+                # obj column. It assumes single-class YOLO models hardcode
+                # cls_conf at 0.5 and put the real confidence in obj_conf.
+                # RT-DETR has no obj_conf, so if we set obj=1.0 (the natural
+                # choice), NMS clobbers our real class scores with 1.0 and
+                # EVERY anchor passes the conf threshold (this was producing
+                # ~250 false-positive detections per tile, even on negatives).
+                # Fix: put the real class score in BOTH slots so the shortcut
+                # copies the correct value.
+                pred = torch.cat((pred[..., :4], cls_scores, cls_scores), dim=2)
+                if not getattr(detect, "_fix_logged", False):
+                    print(Fore.GREEN +
+                          f"[FIX-APPLIED] nc==1 RT-DETR conversion: "
+                          f"col4 (obj) = real cls_score (max={cls_scores.max().item():.4f}), "
+                          f"col5 (cls) = same. NMS conf-threshold will now bite." +
+                          Fore.RESET)
+                    detect._fix_logged = True
+            else:
+                # Multi-class: keep obj=1 so the `cls *= obj` step in NMS
+                # is a no-op and the final max(cls) filter sees the original
+                # probabilities.
+                obj_conf = torch.ones_like(pred[..., 4:5])
+                pred = torch.cat((pred[..., :4], obj_conf, cls_scores), dim=2)
+
+        # === Per-tile pre-NMS stats: see what the *NMS* sees right before it
+        # gets called. This isolates "model gives high scores here" (model bug)
+        # from "NMS keeps high-score boxes despite conf filter" (code bug).
+        # Compute the same effective score NMS would use: max(cls * obj).
+        if pred.shape[2] >= 6:
+            obj_col = pred[..., 4]
+            cls_cols = pred[..., 5:]
+        else:  # YOLOv7 native, untouched
+            obj_col = pred[..., 4]
+            cls_cols = pred[..., 5:] if pred.shape[2] > 5 else pred[..., 4:5]
+        effective = (cls_cols * obj_col.unsqueeze(-1)).max(dim=-1).values
+        pre_nms_max = effective.max().item() if effective.numel() > 0 else 0.0
+        pre_nms_above = (effective > opt.conf_thres).sum().item()
+
+        # Apply NMS.
+        # For ultralytics models the first 4 cols are already x1,y1,x2,y2 in
+        # inference pixel space — use the xyxy-aware NMS that does NOT call
+        # xywh2xyxy internally. For YOLOv7/RT-DETR use the existing path.
+        if is_ultralytics_model:
+            pred = _ultralytics_nms(pred, opt.conf_thres, opt.iou_thres,
+                                    classes=opt.classes, agnostic=opt.agnostic_nms)
+        else:
+            pred = non_max_suppression(pred, opt.conf_thres, opt.iou_thres, classes=opt.classes, agnostic=opt.agnostic_nms)
         t3 = time_synchronized()
+
+        # Drop invalid (NaN/Inf) detections. RT-DETR can occasionally emit
+        # non-finite coords that survive NMS and then crash int() conversion
+        # downstream (save_crop) or contaminate the label .txt files that the
+        # stitching pipeline reads back.
+        for i in range(len(pred)):
+            if pred[i] is not None and len(pred[i]):
+                valid = torch.isfinite(pred[i][:, :4]).all(dim=1)
+                if not valid.all():
+                    pred[i] = pred[i][valid]
+
+        nms_out_count = sum(len(p) if p is not None else 0 for p in pred)
+        print(Fore.MAGENTA +
+              f"  [tile {count}] effective_max={pre_nms_max:.4f}  "
+              f"above_conf({opt.conf_thres})={pre_nms_above}  "
+              f"nms_kept={nms_out_count}" + Fore.RESET)
 
         # Process detections
         for i, det in enumerate(pred):  # detections per image

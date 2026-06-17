@@ -8,6 +8,7 @@ Supports two modes:
      (best for microscopy with low/repetitive texture)
 """
 
+import gc
 import logging
 import time
 from pathlib import Path
@@ -19,7 +20,7 @@ from tqdm import tqdm
 
 from .blending import create_weight_map, multiband_blend, linear_blend
 from .feature_matching import HybridMatcher
-from .postprocessing import postprocess
+from .postprocessing import postprocess, auto_crop_black
 from .preprocessing import load_tile_set
 from .registration import (
     compute_canvas_size,
@@ -76,11 +77,30 @@ def _refine_grid_with_global_optimization(
     grid_transforms: list[np.ndarray],
     n_rows: int,
     n_cols: int,
+    max_residual_ratio: float = 0.15,
+    prior_reg_weight: float = 0.05,
+    phasecorr_downscale: int = 2,
 ) -> list[np.ndarray]:
     """
     Refine grid-based positions using Global Least Squares.
     Solves for all tile positions simultaneously based on pairwise shifts.
     This prevents "jumping" and ensures the global structure is maintained.
+
+    Two guardrails keep low-texture/repetitive fields (where phase
+    correlation locks onto spurious peaks) from collapsing into a diagonal
+    "staircase", WITHOUT perturbing well-textured tile sets that already
+    align cleanly:
+
+      max_residual_ratio: reject any pairwise shift whose residual vs. the
+        grid prior exceeds this fraction of the tile size. Valid microscopy
+        stage jitter is small (<10%), so clean datasets pass every shift;
+        only physically-implausible peaks are dropped.
+
+      prior_reg_weight: soft Tikhonov pull of each tile toward its expected
+        grid position. Weak relative to a real phase-correlation weight
+        (response ~0.1-1.0), so well-constrained tiles are essentially
+        unchanged; under-constrained tiles fall back to the grid instead of
+        drifting.
     """
     n_tiles = len(images)
     pairs = get_neighbor_pairs(n_rows, n_cols)
@@ -95,44 +115,75 @@ def _refine_grid_with_global_optimization(
         r_a, c_a = divmod(idx_a, n_cols)
         r_b, c_b = divmod(idx_b, n_cols)
 
-        # Use full resolution gray images for refinement
-        gray_a = cv2.cvtColor(images[idx_a], cv2.COLOR_BGR2GRAY).astype(np.float32)
-        gray_b = cv2.cvtColor(images[idx_b], cv2.COLOR_BGR2GRAY).astype(np.float32)
-        
-        h, w = gray_a.shape
-        
+        img_a = images[idx_a]
+        img_b = images[idx_b]
+        h, w = img_a.shape[:2]
+
         # Expected relative shift from initial grid
         initial_dx = grid_transforms[idx_b][0, 2] - grid_transforms[idx_a][0, 2]
         initial_dy = grid_transforms[idx_b][1, 2] - grid_transforms[idx_a][1, 2]
 
+        # Crop the BGR overlap strip FIRST, then convert only that strip to
+        # gray. Converting the whole tile to float32 gray (the old path) cost
+        # ~28 MB per image and ran up to 4× per tile across neighbor pairs;
+        # for a 300-tile set that dominated both RAM and time. The overlap
+        # strip is a fraction of the tile.
         if c_b == c_a + 1:
             # Horizontal neighbor
             overlap_w = w - int(initial_dx)
             if overlap_w <= 10 or overlap_w >= w: continue
-            crop_a = gray_a[:, w - overlap_w:]
-            crop_b = gray_b[:, :overlap_w]
+            crop_a = img_a[:, w - overlap_w:]
+            crop_b = img_b[:, :overlap_w]
             base_dx, base_dy = w - overlap_w, 0
         elif r_b == r_a + 1:
             # Vertical neighbor
             overlap_h = h - int(initial_dy)
             if overlap_h <= 10 or overlap_h >= h: continue
-            crop_a = gray_a[h - overlap_h:, :]
-            crop_b = gray_b[:overlap_h, :]
+            crop_a = img_a[h - overlap_h:, :]
+            crop_b = img_b[:overlap_h, :]
             base_dx, base_dy = 0, h - overlap_h
         else: continue
 
-        # Ensure same size and apply windowing
+        # Ensure same size
         min_h, min_w = min(crop_a.shape[0], crop_b.shape[0]), min(crop_a.shape[1], crop_b.shape[1])
         crop_a, crop_b = crop_a[:min_h, :min_w], crop_b[:min_h, :min_w]
 
         if crop_a.size == 0: continue
 
+        gray_a = cv2.cvtColor(crop_a, cv2.COLOR_BGR2GRAY)
+        gray_b = cv2.cvtColor(crop_b, cv2.COLOR_BGR2GRAY)
+
+        # Downsample the strip before FFT. Phase correlation only needs to
+        # localise a whole-tile shift to ~1 px; sub-sampling cuts the FFT cost
+        # and memory by downscale² and the recovered shift is rescaled back.
+        scale = 1
+        s = max(1, int(phasecorr_downscale))
+        if s > 1 and min_h // s >= 16 and min_w // s >= 16:
+            gray_a = cv2.resize(gray_a, (min_w // s, min_h // s), interpolation=cv2.INTER_AREA)
+            gray_b = cv2.resize(gray_b, (min_w // s, min_h // s), interpolation=cv2.INTER_AREA)
+            scale = s
+
+        gh, gw = gray_a.shape
+        fa = gray_a.astype(np.float32)
+        fb = gray_b.astype(np.float32)
+
         # Apply Hann window to reduce edge effects (improves peak detection)
-        window = np.outer(np.hanning(min_h), np.hanning(min_w)).astype(np.float32)
-        shift, response = cv2.phaseCorrelate(crop_a * window, crop_b * window)
+        window = np.outer(np.hanning(gh), np.hanning(gw)).astype(np.float32)
+        shift, response = cv2.phaseCorrelate(fa * window, fb * window)
 
         if response > 0.05: # Confidence threshold
-            dx, dy = shift
+            dx, dy = shift[0] * scale, shift[1] * scale
+            # Reject geometrically implausible peaks. `dx`/`dy` are the
+            # residuals on top of the expected grid shift; a valid match has
+            # a small residual. A large one means phase correlation locked
+            # onto a spurious peak in a low-texture overlap — feeding it to
+            # the global solver is what produces the diagonal staircase.
+            if abs(dx) > w * max_residual_ratio or abs(dy) > h * max_residual_ratio:
+                logger.warning(
+                    f"Pair ({idx_a}, {idx_b}): rejected implausible shift "
+                    f"residual (dx={dx:.1f}, dy={dy:.1f}, response={response:.2f})"
+                )
+                continue
             # Total shift from i to j = base_grid_shift + phase_corr_residual
             x_constraints.append((idx_a, idx_b, base_dx + dx, response))
             y_constraints.append((idx_a, idx_b, base_dy + dy, response))
@@ -141,30 +192,43 @@ def _refine_grid_with_global_optimization(
         logger.warning("No high-confidence shifts found. Using initial grid.")
         return grid_transforms
 
+    # Grid-prior absolute positions (the expected, un-refined layout).
+    prior_x = np.array([grid_transforms[i][0, 2] for i in range(n_tiles)], dtype=np.float64)
+    prior_y = np.array([grid_transforms[i][1, 2] for i in range(n_tiles)], dtype=np.float64)
+
     # Solve Global Least Squares for X and Y positions
     # For each constraint (i, j, d, w): w * (pos[j] - pos[i]) = w * d
-    def solve_positions(n, constraints):
-        # A matrix: (n_constraints + 1) x n_tiles
-        # The +1 is a constraint to fix the anchor (tile 0) at pos 0
-        A = np.zeros((len(constraints) + 1, n))
-        b = np.zeros(len(constraints) + 1)
-        
+    def solve_positions(n, constraints, prior, reg_weight):
+        # A matrix: (n_constraints + n) x n_tiles.
+        # The first block holds the pairwise measurement equations; the
+        # trailing n rows are soft regularization rows tying each tile to its
+        # grid prior. The prior block also fixes the global gauge (no separate
+        # anchor row needed) and makes the system full-rank even when a tile
+        # has lost all of its pairwise constraints.
+        A = np.zeros((len(constraints) + n, n))
+        b = np.zeros(len(constraints) + n)
+
         for k, (i, j, d, w) in enumerate(constraints):
             A[k, i] = -w
             A[k, j] = w
             b[k] = w * d
-            
-        # Anchor constraint: Tile 0 is at 0
-        A[-1, 0] = 1.0
-        b[-1] = 0.0
-        
+
+        # Soft pull to grid prior: reg_weight * pos[i] = reg_weight * prior[i].
+        for i in range(n):
+            row = len(constraints) + i
+            A[row, i] = reg_weight
+            b[row] = reg_weight * prior[i]
+
         # Solve Ax = b -> x = (A^T A)^-1 A^T b
         pos, _, _, _ = np.linalg.lstsq(A, b, rcond=None)
         return pos
 
-    logger.info(f"Solving global alignment with {len(x_constraints)} constraints...")
-    best_x = solve_positions(n_tiles, x_constraints)
-    best_y = solve_positions(n_tiles, y_constraints)
+    logger.info(
+        f"Solving global alignment with {len(x_constraints)} constraints "
+        f"(prior_reg_weight={prior_reg_weight})..."
+    )
+    best_x = solve_positions(n_tiles, x_constraints, prior_x, prior_reg_weight)
+    best_y = solve_positions(n_tiles, y_constraints, prior_y, prior_reg_weight)
 
     # Reconstruct transforms
     refined = [np.eye(3, dtype=np.float64) for _ in range(n_tiles)]
@@ -428,15 +492,24 @@ class StitchingPipeline:
             ], dtype=np.float64)
             H_roi = T_roi @ H
 
-            # Warp tile to ROI space
+            # Warp tile to ROI space.
+            # INTER_CUBIC gives sub-pixel-accurate sampling — important for
+            # small AFB (~10-20 px) where INTER_LINEAR introduces ~0.5 px
+            # bias that compounds across the grid.
             warped = cv2.warpPerspective(
                 images[i], H_roi, (bb_w, bb_h),
-                flags=cv2.INTER_LINEAR,
+                flags=cv2.INTER_CUBIC,
                 borderMode=cv2.BORDER_CONSTANT,
                 borderValue=(0, 0, 0),
             )
 
-            # Warp weight map
+            # Source tile is consumed — release it now so the resident set
+            # shrinks as the canvas grows, instead of holding all N full-res
+            # tiles in RAM through the whole blend loop (critical at 300 tiles).
+            images[i] = None
+
+            # Weight map stays bilinear: it's a smooth ramp, cubic adds no
+            # fidelity but adds cost.
             warped_weight = cv2.warpPerspective(
                 weight_template, H_roi, (bb_w, bb_h),
                 flags=cv2.INTER_LINEAR,
@@ -466,12 +539,31 @@ class StitchingPipeline:
             # Inject blended ROI back to canvas
             canvas[y_min:y_max, x_min:x_max] = blended_roi
 
-        # -- Step 5: Post-process --
-        logger.info("Step 5/5: Post-processing...")
-        result = postprocess(canvas, crop=True, enhance=True)
+        # All tiles are now baked into the canvas. Drop the (now all-None)
+        # tile list and the weight template before the enhancement chain
+        # allocates its own large float buffers on top of the canvas.
+        del images, weight_template
+        gc.collect()
 
-        original_h, original_w = result.shape[:2]
-        
+        # -- Step 5: Post-process --
+        # Two outputs:
+        #   raw_mosaic — only black-border-cropped, no CLAHE/saturation/sharpen.
+        #     Pixel content matches the (preprocessed) source tiles, so detection
+        #     consumers can crop here and get visual content consistent with what
+        #     YOLO saw at inference time.
+        #   result    — full enhancement chain on top of raw_mosaic, for human
+        #     viewing only.
+        logger.info("Step 5/5: Post-processing...")
+        raw_mosaic, cmin, rmin = auto_crop_black(canvas)
+        # Apply only the visual-enhancement steps; crop is already done.
+        result = postprocess(
+            raw_mosaic,
+            crop=False,
+            enhance=True,
+            sharpen_output=True,
+            enhance_color=True,
+        )
+
         # Removed explicit resize so the mosaic retains its physical layout size
         # result = cv2.resize(result, (tile_w, tile_h), interpolation=cv2.INTER_AREA)
 
@@ -480,16 +572,20 @@ class StitchingPipeline:
             f"=== Stitching complete: {result.shape[1]}x{result.shape[0]} "
             f"({elapsed:.1f}s) ==="
         )
-        
+
         if return_metadata:
             metadata = {
                 "files": files,
                 "transforms": adjusted_H,
                 "tile_shape": (tile_h, tile_w),
-                "canvas_size": (canvas_w, canvas_h)
+                "canvas_size": (canvas_w, canvas_h),
+                "crop_offset": (cmin, rmin),
+                # Raw (un-enhanced) mosaic for downstream detection consumers
+                # that need pixel-content consistent with source tiles.
+                "raw_mosaic": raw_mosaic,
             }
             return result, metadata
-            
+
         return result
 
     def stitch_all_folders(

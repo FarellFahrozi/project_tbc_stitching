@@ -42,7 +42,8 @@ def run_pipeline(source=None, weights=None, conf=0.25, download_data=False, proj
         "--weights", str(weights),
         "--conf", str(conf),
         "--save-txt",
-        "--save-conf"
+        "--save-conf",
+        "--no-trace"
     ]
     
     if project:

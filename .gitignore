@@ -10,7 +10,8 @@ wheels/
 .venv
 
 # Agent AI
-.agents
+# .agents
+# skills
 
 # Data and Models
 datasets/

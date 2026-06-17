@@ -4,7 +4,9 @@ and auto grid detection from file naming conventions.
 """
 
 import logging
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
@@ -56,44 +58,64 @@ def normalize_exposure(images: list[np.ndarray]) -> list[np.ndarray]:
 
     logger.info(f"Reference image for exposure: index {ref_idx} (brightness={brightnesses[ref_idx]:.1f})")
 
-    # Match histograms to reference
-    normalized = []
+    # Precompute the reference CDF per channel ONCE. The old code recomputed
+    # it inside _match_histogram_channel for every (tile × channel) — ~900 full
+    # histogram passes for a 300-tile set.
+    ref_cdfs = [_channel_cdf(ref_img[:, :, c]) for c in range(3)]
+
+    # Match histograms IN PLACE. Building a second `normalized` list held a
+    # full duplicate of the entire dataset in RAM (≈ another 6 GB for 300
+    # full-res tiles) at the load→normalize boundary. Overwriting each tile's
+    # channels keeps peak memory flat.
     for i, img in enumerate(images):
         if i == ref_idx:
-            normalized.append(img.copy())
             continue
-
-        # Per-channel histogram matching
-        result = np.zeros_like(img)
         for c in range(3):
-            result[:, :, c] = _match_histogram_channel(
-                img[:, :, c], ref_img[:, :, c]
-            )
-        normalized.append(result)
+            img[:, :, c] = _match_histogram_channel(img[:, :, c], ref_cdf=ref_cdfs[c])
 
-    return normalized
+    return images
 
 
-def _match_histogram_channel(source: np.ndarray, reference: np.ndarray) -> np.ndarray:
-    """Match histogram of a single channel to a reference."""
+def _channel_cdf(channel: np.ndarray) -> np.ndarray:
+    """Normalized cumulative histogram (CDF) of a single uint8 channel."""
+    hist, _ = np.histogram(channel.flatten(), 256, [0, 256])
+    cdf = hist.cumsum().astype(np.float64)
+    total = cdf[-1] if cdf[-1] > 0 else 1.0
+    return cdf / total
+
+
+def _match_histogram_channel(
+    source: np.ndarray,
+    reference: Optional[np.ndarray] = None,
+    ref_cdf: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """
+    Match histogram of a single channel to a reference.
+
+    Pass either `reference` (the channel to match to) or a precomputed
+    `ref_cdf` (normalized reference CDF) — the latter avoids recomputing the
+    reference histogram on every call.
+    """
     src_hist, _ = np.histogram(source.flatten(), 256, [0, 256])
-    ref_hist, _ = np.histogram(reference.flatten(), 256, [0, 256])
+    src_cdf = src_hist.cumsum().astype(np.float64)
+    src_total = src_cdf[-1] if src_cdf[-1] > 0 else 1.0
+    src_cdf /= src_total
 
-    src_cdf = src_hist.cumsum()
-    ref_cdf = ref_hist.cumsum()
+    if ref_cdf is None:
+        ref_cdf = _channel_cdf(reference)
 
-    # Normalize CDFs
-    src_cdf = src_cdf / src_cdf[-1]
-    ref_cdf = ref_cdf / ref_cdf[-1]
+    # Vectorized nearest-CDF lookup. For each src_val we want
+    # argmin |ref_cdf[j] - src_cdf[src_val]|. searchsorted gives the
+    # insertion index; the nearest value is either at that index or
+    # immediately to its left, so we compare both.
+    right = np.searchsorted(ref_cdf, src_cdf)
+    right = np.clip(right, 0, 255)
+    left = np.maximum(right - 1, 0)
+    right_diff = np.abs(ref_cdf[right] - src_cdf)
+    left_diff = np.abs(ref_cdf[left] - src_cdf)
+    lookup = np.where(left_diff < right_diff, left, right).astype(np.uint8)
 
-    # Create lookup table
-    lookup = np.zeros(256, dtype=np.uint8)
-    for src_val in range(256):
-        # Find the closest matching value in reference CDF
-        diff = np.abs(ref_cdf - src_cdf[src_val])
-        lookup[src_val] = np.argmin(diff)
-
-    return lookup[source]
+    return cv2.LUT(source, lookup)
 
 
 def white_balance(img: np.ndarray) -> np.ndarray:
@@ -170,12 +192,11 @@ def load_tile_set(
 
     logger.info(f"Loading {n_images} tiles from {folder.name}")
 
-    images = []
-    for f in files:
+    def _load_one(f: Path) -> Optional[np.ndarray]:
         img = cv2.imread(str(f))
         if img is None:
             logger.warning(f"Failed to load: {f.name}, skipping")
-            continue
+            return None
 
         if max_dim is not None:
             h, w = img.shape[:2]
@@ -190,7 +211,16 @@ def load_tile_set(
         if apply_denoise:
             img = denoise_image(img)
 
-        images.append(img)
+        return img
+
+    # Parallel I/O + per-tile preprocessing. cv2 ops release the GIL,
+    # so threading gives a real speedup on tile sets >50 images.
+    # Order is preserved by ThreadPoolExecutor.map.
+    n_workers = min(8, max(1, (os.cpu_count() or 4)))
+    with ThreadPoolExecutor(max_workers=n_workers) as ex:
+        loaded = list(ex.map(_load_one, files))
+
+    images = [img for img in loaded if img is not None]
 
     # Normalize exposure across all tiles
     if apply_enhancement and len(images) > 1:
